@@ -3045,19 +3045,26 @@ void Creature::ClearProhibitedSpellTimers()
     }
 }
 
-void Creature::_AddCreatureSpellCooldown(uint32 spell_id, uint16 categoryId, uint32 end_time)
+void Creature::_AddCreatureSpellCooldown(uint32 spell_id, uint16 categoryId, uint32 end_time, bool onHold)
 {
     CreatureSpellCooldown spellCooldown;
     spellCooldown.category = categoryId;
-    spellCooldown.end = GameTime::GetGameTimeMS().count() + end_time;
+    spellCooldown.end = onHold ? 0 : GameTime::GetGameTimeMS().count() + end_time;
+    spellCooldown.onHold = onHold;
     m_CreatureSpellCooldowns[spell_id] = std::move(spellCooldown);
 }
 
-void Creature::AddSpellCooldown(uint32 spell_id, uint32 /*itemid*/, uint32 end_time, bool /*needSendToClient*/, bool /*forceSendToSpectator*/)
+void Creature::AddSpellCooldown(uint32 spell_id, uint32 /*itemid*/, uint32 end_time, bool /*needSendToClient*/, bool /*forceSendToSpectator*/, bool onHold)
 {
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spell_id);
     if (!spellInfo)
         return;
+
+    if (onHold)
+    {
+        _AddCreatureSpellCooldown(spellInfo->Id, 0, 0, true);
+        return;
+    }
 
     // used in proc system, otherwise normal creature cooldown
     if (end_time)
@@ -3105,13 +3112,17 @@ uint32 Creature::GetSpellCooldown(uint32 spell_id) const
     if (itr == m_CreatureSpellCooldowns.end())
         return 0;
 
-    return itr->second.end > GameTime::GetGameTimeMS().count() ? itr->second.end - GameTime::GetGameTimeMS().count() : 0;
+    if (itr->second.onHold)
+        return uint32(-1);
+
+    int64 now = GameTime::GetGameTimeMS().count();
+    return uint32(itr->second.end > now ? itr->second.end - now : 0);
 }
 
 bool Creature::HasSpellCooldown(uint32 spell_id) const
 {
     CreatureSpellCooldowns::const_iterator itr = m_CreatureSpellCooldowns.find(spell_id);
-    return (itr != m_CreatureSpellCooldowns.end() && itr->second.end > GameTime::GetGameTimeMS().count());
+    return (itr != m_CreatureSpellCooldowns.end() && (itr->second.onHold || itr->second.end > GameTime::GetGameTimeMS().count()));
 }
 
 bool Creature::HasSpell(uint32 spellID) const

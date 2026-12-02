@@ -400,7 +400,8 @@ bool GlobalCooldownMgr::HasGlobalCooldown(SpellInfo const* spellInfo) const
         return false;
     
     GlobalCooldownList::const_iterator itr = m_GlobalCooldowns.find(spellInfo->StartRecoveryCategory);
-    return itr != m_GlobalCooldowns.end() && itr->second.duration && getMSTimeDiff(itr->second.cast_time, GameTime::GetGameTimeMS().count()) < itr->second.duration;
+    int64 now = GameTime::GetGameTimeMS().count();
+    return itr != m_GlobalCooldowns.end() && itr->second.duration && now - itr->second.cast_time < itr->second.duration;
 }
 
 uint32 GlobalCooldownMgr::GetGlobalCooldown(SpellInfo const* spellInfo) const
@@ -412,11 +413,11 @@ uint32 GlobalCooldownMgr::GetGlobalCooldown(SpellInfo const* spellInfo) const
     if (itr == m_GlobalCooldowns.end() || itr->second.duration == 0)
         return 0;
 
-    uint32 start = itr->second.cast_time;
-    uint32 delay = itr->second.duration;
-    uint32 now = getMSTime();
+    int64 start = itr->second.cast_time;
+    int64 delay = itr->second.duration;
+    int64 now = GameTime::GetGameTimeMS().count();
 
-    return (start + delay > now) ? (start + delay) - now : 0;
+    return uint32((start + delay > now) ? (start + delay) - now : 0);
 }
 
 void GlobalCooldownMgr::AddGlobalCooldown(SpellInfo const* spellInfo, uint32 gcd)

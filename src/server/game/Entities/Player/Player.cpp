@@ -2775,8 +2775,7 @@ bool Player::HasActivePowerType(Powers power)
 
 void Player::SendInitialSpells()
 {
-    uint32 curTime = GameTime::GetGameTimeMS().count();
-    uint32 infTime = GameTime::GetGameTimeMS().count() + infinityCooldownDelayCheck;
+    int64 curTime = GameTime::GetGameTimeMS().count();
 
     uint16 spellCount = 0;
 
@@ -2853,15 +2852,15 @@ void Player::SendInitialSpells()
         data << uint16(itr->second.itemid);                 // cast item id
         data << uint16(itr->second.category);               // spell category
 
-        // send infinity cooldown in special format
-        if (itr->second.end >= infTime)
+        // send on-hold cooldown in special format
+        if (itr->second.onHold)
         {
             data << uint32(1);                              // cooldown
             data << uint32(0x80000000);                     // category cooldown
             continue;
         }
 
-        uint32 cooldown = itr->second.end > curTime ? itr->second.end - curTime : 0;
+        uint32 cooldown = uint32(itr->second.end > curTime ? itr->second.end - curTime : 0);
         data << uint32(itr->second.category ? 0 : cooldown);    // cooldown
         data << uint32(itr->second.category ? cooldown : 0);    // category cooldown
     }
@@ -3648,7 +3647,6 @@ void Player::RemoveCategoryCooldown(uint32 cat)
 void Player::RemoveArenaSpellCooldowns(bool removeActivePetCooldowns)
 {
     // remove cooldowns on spells that have < 10 min CD
-    uint32 infTime = GameTime::GetGameTimeMS().count() + infinityCooldownDelayCheck;
     SpellCooldowns::iterator itr, next;
     for (itr = m_spellCooldowns.begin(); itr != m_spellCooldowns.end(); itr = next)
     {
@@ -3662,7 +3660,7 @@ void Player::RemoveArenaSpellCooldowns(bool removeActivePetCooldowns)
 
         if (spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_DEFAULT_ARENA_RESTRICTIONS))
             RemoveSpellCooldown(itr->first, true);
-        else if (spellInfo->RecoveryTime < 10 * MINUTE * IN_MILLISECONDS && spellInfo->CategoryRecoveryTime < 10 * MINUTE * IN_MILLISECONDS && itr->second.end < infTime// xinef: dont remove active cooldowns - bugz
+        else if (spellInfo->RecoveryTime < 10 * MINUTE * IN_MILLISECONDS && spellInfo->CategoryRecoveryTime < 10 * MINUTE * IN_MILLISECONDS && !itr->second.onHold// xinef: dont remove active cooldowns - bugz
                  && itr->second.maxduration < 10 * MINUTE * IN_MILLISECONDS) // xinef: dont clear cooldowns that have maxduration > 10 minutes (eg item cooldowns with no spell.dbc cooldown info)
             RemoveSpellCooldown(itr->first, true);
     }
@@ -3682,11 +3680,10 @@ void Player::RemoveArenaSpellCooldowns(bool removeActivePetCooldowns)
 
 void Player::RemoveAllSpellCooldown()
 {
-    uint32 infTime = GameTime::GetGameTimeMS().count() + infinityCooldownDelayCheck;
     if (!m_spellCooldowns.empty())
     {
         for (SpellCooldowns::const_iterator itr = m_spellCooldowns.begin(); itr != m_spellCooldowns.end(); ++itr)
-            if (itr->second.end < infTime)
+            if (!itr->second.onHold)
                 SendClearCooldown(itr->first, this);
 
         m_spellCooldowns.clear();
@@ -3736,8 +3733,7 @@ void Player::_SaveSpellCooldowns(CharacterDatabaseTransaction trans, bool logout
     trans->Append(stmt);
 
     time_t curTime = GameTime::GetGameTime().count();
-    uint32 curMSTime = GameTime::GetGameTimeMS().count();
-    uint32 infTime = curMSTime + infinityCooldownDelayCheck;
+    int64 curMSTime = GameTime::GetGameTimeMS().count();
 
     bool first_round = true;
     std::ostringstream ss;
@@ -3752,9 +3748,9 @@ void Player::_SaveSpellCooldowns(CharacterDatabaseTransaction trans, bool logout
             continue;
         }
 
-        if (itr->second.end <= curMSTime + 1000)
+        if (!itr->second.onHold && itr->second.end <= curMSTime + 1000)
             m_spellCooldowns.erase(itr++);
-        else if (itr->second.end <= infTime && (logout || itr->second.end > (curMSTime + 5 * MINUTE * IN_MILLISECONDS)))             // not save locked cooldowns, it will be reset or set at reload
+        else if (!itr->second.onHold && (logout || itr->second.end > (curMSTime + 5 * MINUTE * IN_MILLISECONDS)))             // not save on-hold cooldowns, they will be reset or set at reload
         {
             if (first_round)
             {
@@ -9718,19 +9714,18 @@ void Player::PetSpellInitialize()
     uint8 cooldownsCount = pet->m_CreatureSpellCooldowns.size();
     data << uint8(cooldownsCount);
 
-    uint32 curTime = GameTime::GetGameTimeMS().count();
-    uint32 infTime = GameTime::GetGameTimeMS().count() + infinityCooldownDelayCheck;
+    int64 curTime = GameTime::GetGameTimeMS().count();
 
     for (CreatureSpellCooldowns::const_iterator itr = pet->m_CreatureSpellCooldowns.begin(); itr != pet->m_CreatureSpellCooldowns.end(); ++itr)
     {
         uint16 category = itr->second.category;
-        uint32 cooldown = (itr->second.end > curTime) ? itr->second.end - curTime : 0;
+        uint32 cooldown = uint32((itr->second.end > curTime) ? itr->second.end - curTime : 0);
 
         data << uint32(itr->first);                         // spellid
         data << uint16(itr->second.category);               // spell category
 
-        // send infinity cooldown in special format
-        if (itr->second.end >= infTime)
+        // send on-hold cooldown in special format
+        if (itr->second.onHold)
         {
             data << uint32(1);                              // cooldown
             data << uint32(0x80000000);                     // category cooldown
@@ -9821,19 +9816,18 @@ void Player::VehicleSpellInitialize()
     // Cooldowns
     data << uint8(cooldownCount);
 
-    uint32 curTime = GameTime::GetGameTimeMS().count();
-    uint32 infTime = GameTime::GetGameTimeMS().count() + infinityCooldownDelayCheck;
+    int64 curTime = GameTime::GetGameTimeMS().count();
 
     for (CreatureSpellCooldowns::const_iterator itr = vehicle->m_CreatureSpellCooldowns.begin(); itr != vehicle->m_CreatureSpellCooldowns.end(); ++itr)
     {
         uint16 category = itr->second.category;
-        uint32 cooldown = (itr->second.end > curTime) ? itr->second.end - curTime : 0;
+        uint32 cooldown = uint32((itr->second.end > curTime) ? itr->second.end - curTime : 0);
 
         data << uint32(itr->first);              // spellid
         data << uint16(itr->second.category);    // spell category
 
-        // send infinity cooldown in special format
-        if (itr->second.end >= infTime)
+        // send on-hold cooldown in special format
+        if (itr->second.onHold)
         {
             data << uint32(1);                  // cooldown
             data << uint32(0x80000000);         // category cooldown
@@ -11106,18 +11100,19 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
         catrec = spellInfo->CategoryRecoveryTime;
     }
 
-    time_t catrecTime;
-    time_t recTime;
+    time_t catrecTime = 0;
+    time_t recTime = 0;
+    bool categoryOnHold = false;
+    bool spellOnHold = false;
 
     bool needsCooldownPacket = false;
 
     // overwrite time for selected category
     if (infinityCooldown)
     {
-        // use +MONTH as infinity mark for spell cooldown (will checked as MONTH/2 at save ans skipped)
-        // but not allow ignore until reset or re-login
-        catrecTime = catrec > 0 ? infinityCooldownDelay : 0;
-        recTime    = rec    > 0 ? infinityCooldownDelay : catrecTime;
+        // on-hold cooldowns have no expiry; the state is kept explicitly
+        categoryOnHold = catrec > 0;
+        spellOnHold = rec > 0 || categoryOnHold;
     }
     else
     {
@@ -11160,7 +11155,7 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
     // category spells
     if (cat && catrec > 0)
     {
-        _AddSpellCooldown(spellInfo->Id, 0, itemId, recTime, true, true);
+        _AddSpellCooldown(spellInfo->Id, 0, itemId, recTime, true, true, spellOnHold);
         if (needsCooldownPacket)
         {
             WorldPacket data;
@@ -11193,9 +11188,9 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
                     continue;
                 }
 
-                _AddSpellCooldown(i_scset->second, cat, itemId, catrecTime, !spellInfo->IsCooldownStartedOnEvent() && catrec && rec && catrec != rec);
+                _AddSpellCooldown(i_scset->second, cat, itemId, catrecTime, !spellInfo->IsCooldownStartedOnEvent() && catrec && rec && catrec != rec, false, categoryOnHold);
 
-                if (spellInfo->HasAttribute(SPELL_ATTR0_CU_FORCE_SEND_CATEGORY_COOLDOWNS))
+                if (!categoryOnHold && spellInfo->HasAttribute(SPELL_ATTR0_CU_FORCE_SEND_CATEGORY_COOLDOWNS))
                 {
                     forcedCategoryCooldowns[i_scset->second] = catrecTime;
                 }
@@ -11212,9 +11207,9 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
     else
     {
         // self spell cooldown
-        if (recTime > 0)
+        if (spellOnHold || recTime > 0)
         {
-            _AddSpellCooldown(spellInfo->Id, 0, itemId, recTime, true, true);
+            _AddSpellCooldown(spellInfo->Id, 0, itemId, recTime, true, true, spellOnHold);
 
             if (needsCooldownPacket)
             {
@@ -11226,13 +11221,14 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
     }
 }
 
-void Player::_AddSpellCooldown(uint32 spellid, uint16 categoryId, uint32 itemid, uint32 end_time, bool needSendToClient, bool forceSendToSpectator)
+void Player::_AddSpellCooldown(uint32 spellid, uint16 categoryId, uint32 itemid, uint32 end_time, bool needSendToClient, bool forceSendToSpectator, bool onHold)
 {
     SpellCooldown sc;
-    sc.end = GameTime::GetGameTimeMS().count() + end_time;
+    sc.end = onHold ? 0 : GameTime::GetGameTimeMS().count() + end_time;
     sc.category = categoryId;
     sc.itemid = itemid;
     sc.maxduration = end_time;
+    sc.onHold = onHold;
     sc.sendToSpectator = false;
     sc.needSendToClient = needSendToClient;
 
@@ -11248,9 +11244,9 @@ void Player::_AddSpellCooldown(uint32 spellid, uint16 categoryId, uint32 itemid,
     m_spellCooldowns[spellid] = std::move(sc);
 }
 
-void Player::AddSpellCooldown(uint32 spellid, uint32 itemid, uint32 end_time, bool needSendToClient, bool forceSendToSpectator)
+void Player::AddSpellCooldown(uint32 spellid, uint32 itemid, uint32 end_time, bool needSendToClient, bool forceSendToSpectator, bool onHold)
 {
-    _AddSpellCooldown(spellid, 0, itemid, end_time, needSendToClient, forceSendToSpectator);
+    _AddSpellCooldown(spellid, 0, itemid, end_time, needSendToClient, forceSendToSpectator, onHold);
 }
 
 void Player::ModifySpellCooldown(uint32 spellId, int32 cooldown)
@@ -12021,7 +12017,7 @@ void Player::ApplyEquipCooldown(Item* pItem)
 
         // Don't replace longer cooldowns by equip cooldown if we have any.
         SpellCooldowns::iterator itr = m_spellCooldowns.find(spellData.SpellId);
-        if (itr != m_spellCooldowns.end() && itr->second.itemid == pItem->GetEntry() && itr->second.end > GameTime::GetGameTimeMS().count() + 30 * IN_MILLISECONDS)
+        if (itr != m_spellCooldowns.end() && itr->second.itemid == pItem->GetEntry() && (itr->second.onHold || itr->second.end > GameTime::GetGameTimeMS().count() + 30 * IN_MILLISECONDS))
             continue;
 
         // xinef: dont apply eqiup cooldown for spells with this attribute
@@ -16604,19 +16600,26 @@ bool Player::IsSummonAsSpectator() const
 bool Player::HasSpellCooldown(uint32 spell_id) const
 {
     SpellCooldowns::const_iterator itr = m_spellCooldowns.find(spell_id);
-    return itr != m_spellCooldowns.end() && itr->second.end > getMSTime();
+    return itr != m_spellCooldowns.end() && (itr->second.onHold || itr->second.end > GameTime::GetGameTimeMS().count());
 }
 
 bool Player::HasSpellItemCooldown(uint32 spell_id, uint32 itemid) const
 {
     SpellCooldowns::const_iterator itr = m_spellCooldowns.find(spell_id);
-    return itr != m_spellCooldowns.end() && itr->second.end > getMSTime() && itr->second.itemid == itemid;
+    return itr != m_spellCooldowns.end() && (itr->second.onHold || itr->second.end > GameTime::GetGameTimeMS().count()) && itr->second.itemid == itemid;
 }
 
 uint32 Player::GetSpellCooldownDelay(uint32 spell_id) const
 {
     SpellCooldowns::const_iterator itr = m_spellCooldowns.find(spell_id);
-    return uint32(itr != m_spellCooldowns.end() && itr->second.end > getMSTime() ? itr->second.end - getMSTime() : 0);
+    if (itr == m_spellCooldowns.end())
+        return 0;
+
+    if (itr->second.onHold)
+        return uint32(-1);
+
+    int64 now = GameTime::GetGameTimeMS().count();
+    return uint32(itr->second.end > now ? itr->second.end - now : 0);
 }
 
 std::string Player::GetDebugInfo() const
