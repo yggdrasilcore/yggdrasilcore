@@ -2836,8 +2836,9 @@ void Player::SendInitialSpells()
 
     data.put<uint16>(countPos, spellCount);                  // write real count value
 
-    uint16 spellCooldowns = m_spellCooldowns.size();
-    data << uint16(spellCooldowns);
+    uint16 spellCooldowns = 0;
+    std::size_t cooldownsCountPos = data.wpos();
+    data << uint16(spellCooldowns);                         // cooldown count placeholder
     for (SpellCooldowns::const_iterator itr = m_spellCooldowns.begin(); itr != m_spellCooldowns.end(); ++itr)
     {
         if (!itr->second.needSendToClient)
@@ -2857,13 +2858,17 @@ void Player::SendInitialSpells()
         {
             data << uint32(1);                              // cooldown
             data << uint32(0x80000000);                     // category cooldown
+            ++spellCooldowns;
             continue;
         }
 
         uint32 cooldown = uint32(itr->second.end > curTime ? itr->second.end - curTime : 0);
         data << uint32(itr->second.category ? 0 : cooldown);    // cooldown
         data << uint32(itr->second.category ? cooldown : 0);    // category cooldown
+
+        ++spellCooldowns;
     }
+    data.put<uint16>(cooldownsCountPos, spellCooldowns);       // write real count value
 
     GetSession()->SendPacket(&data);
 }
