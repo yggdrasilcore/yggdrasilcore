@@ -1293,10 +1293,7 @@ void Player::UpdateArea(uint32 newArea)
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
 {
-    // The final cleanup has already removed this player's auras and any new one
-    // would be leaked into the destructor. It can still be reached from a flight
-    // path finalizing while the motion master is cleared on logout.
-    if (IsCleanupDone())
+    if (!IsInWorld()) // cleanup already removed auras; flight finalize can still call this
         return;
 
     if (!newZone)
