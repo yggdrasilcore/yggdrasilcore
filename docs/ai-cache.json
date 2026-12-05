@@ -840,23 +840,6 @@
    "model": "qwen3.5:4b"
   }
  },
- "Creature::AddSpellCooldown@1a9acc8b:qwen3-5-4b": {
-  "hash": "940f0c2c391a",
-  "desc": "Adds a spell cooldown for the creature, handling both specific spell recovery times and category-based recovery times, while applying modifications from the spell mod owner.",
-  "raw": "{\"what\": \"Adds a spell cooldown for the creature, handling both specific spell recovery times and category-based recovery times, while applying modifications from the spell mod owner.\", \"effects\": \"none\"}",
-  "entry": {
-   "class": "Creature",
-   "name": "AddSpellCooldown",
-   "sig": "void AddSpellCooldown(uint32 spell_id, uint32 /*itemid*/, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false)",
-   "file": "src/server/game/Entities/Creature/Creature.h",
-   "line": 174,
-   "access": "public",
-   "hash": "940f0c2c391a",
-   "desc": "Adds a spell cooldown for the creature, handling both specific spell recovery times and category-based recovery times, while applying modifications from the spell mod owner.",
-   "ai": true,
-   "model": "qwen3.5:4b"
-  }
- },
  "Creature::ProhibitSpellSchool@17603f9d:qwen3-5-4b": {
   "hash": "439f1c18f211",
   "desc": "Sets the prohibition time for specific spell schools on the creature based on the provided mask and duration. Side effects: modifies internal state (m_ProhibitSchoolTime)",
@@ -15551,22 +15534,22 @@
   }
  },
  "Player::ApplyEquipCooldown@bfa753ec:qwen3-5-4b": {
-  "hash": "cdfe0d4ae2a2",
-  "desc": "Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggered spells, insignificant cooldowns, existing longer active cooldowns, or specific peaceful-only attributes. Side effects: Adds a spell cooldown entry for qualifying spells; returns early for excluded items.",
-  "raw": "{\"what\": \"Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggered spells, insignificant cooldowns, existing longer active cooldowns, or specific peaceful-only attributes.\", \"effects\": \"Adds a spell cooldown entry for qualifying spells; returns early for excluded items.\"}",
+  "hash": "4d3943dea65f",
+  "desc": "Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggering spells, insignificant cooldowns, existing active cooldowns, or spells restricted to peaceful combat. Side effects: Adds a spell cooldown entry for eligible spells; returns early for excluded items.",
+  "raw": "{\"what\": \"Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggering spells, insignificant cooldowns, existing active cooldowns, or spells restricted to peaceful combat.\", \"effects\": \"Adds a spell cooldown entry for eligible spells; returns early for excluded items.\"}",
   "entry": {
    "class": "Player",
    "name": "ApplyEquipCooldown",
    "sig": "void ApplyEquipCooldown(Item* pItem)",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1316,
+   "line": 1317,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 11856
+    "line": 11993
    },
-   "hash": "cdfe0d4ae2a2",
-   "desc": "Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggered spells, insignificant cooldowns, existing longer active cooldowns, or specific peaceful-only attributes. Side effects: Adds a spell cooldown entry for qualifying spells; returns early for excluded items.",
+   "hash": "4d3943dea65f",
+   "desc": "Applies a 30-second equip cooldown to spells on an item if the spell triggers on use and has a significant cooldown, while skipping items with no-equip-cooldown flags, non-use-triggering spells, insignificant cooldowns, existing active cooldowns, or spells restricted to peaceful combat. Side effects: Adds a spell cooldown entry for eligible spells; returns early for excluded items.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -19787,22 +19770,22 @@
   }
  },
  "Player::SendInitialSpells@0056ad05:qwen3-5-4b": {
-  "hash": "9d4af550fb31",
-  "desc": "Constructs and sends a WorldPacket containing the initial list of spells available to the player, including active spells from their spellbook and any spells associated with glyphs.",
-  "raw": "{\"what\": \"Constructs and sends a WorldPacket containing the initial list of spells available to the player, including active spells from their spellbook and any spells associated with glyphs.\", \"effects\": \"none\"}",
+  "hash": "b67c710d6e76",
+  "desc": "Captures current game time in milliseconds, initializes a WorldPacket with SMSG_INITIAL_SPELLS opcode and calculates packet size based on spell and glyph counts, then serializes active spells matching the player's active spec (skipping removed or inactive spells) and glyphs into the packet while tracking the total spell count.",
+  "raw": "{\"what\": \"Captures current game time in milliseconds, initializes a WorldPacket with SMSG_INITIAL_SPELLS opcode and calculates packet size based on spell and glyph counts, then serializes active spells matching the player's active spec (skipping removed or inactive spells) and glyphs into the packet while tracking the total spell count.\", \"effects\": \"none\"}",
   "entry": {
    "class": "Player",
    "name": "SendInitialSpells",
    "sig": "void SendInitialSpells()",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1683,
+   "line": 1685,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 2768
+    "line": 2776
    },
-   "hash": "9d4af550fb31",
-   "desc": "Constructs and sends a WorldPacket containing the initial list of spells available to the player, including active spells from their spellbook and any spells associated with glyphs.",
+   "hash": "b67c710d6e76",
+   "desc": "Captures current game time in milliseconds, initializes a WorldPacket with SMSG_INITIAL_SPELLS opcode and calculates packet size based on spell and glyph counts, then serializes active spells matching the player's active spec (skipping removed or inactive spells) and glyphs into the packet while tracking the total spell count.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -20963,7 +20946,7 @@
   }
  },
  "Player::AddSpellAndCategoryCooldowns@a4a400c0:qwen3-5-4b": {
-  "hash": "f3c69d49e27d",
+  "hash": "a566008cef24",
   "desc": "Retrieves and initializes cooldown values for a spell by first checking item prototype data if an itemId is provided, otherwise falling back to DBC (SpellInfo) data.",
   "raw": "{\"what\": \"Retrieves and initializes cooldown values for a spell by first checking item prototype data if an itemId is provided, otherwise falling back to DBC (SpellInfo) data.\", \"effects\": \"none\"}",
   "entry": {
@@ -20971,35 +20954,14 @@
    "name": "AddSpellAndCategoryCooldowns",
    "sig": "void AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 itemId, Spell* spell = nullptr, bool infinityCooldown = false)",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1782,
+   "line": 1786,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 10964
+    "line": 11072
    },
-   "hash": "f3c69d49e27d",
+   "hash": "a566008cef24",
    "desc": "Retrieves and initializes cooldown values for a spell by first checking item prototype data if an itemId is provided, otherwise falling back to DBC (SpellInfo) data.",
-   "ai": true,
-   "model": "qwen3.5:4b"
-  }
- },
- "Player::AddSpellCooldown@bcccb130:qwen3-5-4b": {
-  "hash": "86e4d6b23529",
-  "desc": "Adds a cooldown for a specific spell associated with an item to the player's state.",
-  "raw": "{\"what\": \"Adds a cooldown for a specific spell associated with an item to the player's state.\", \"effects\": \"none\"}",
-  "entry": {
-   "class": "Player",
-   "name": "AddSpellCooldown",
-   "sig": "void AddSpellCooldown(uint32 spell_id, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false)",
-   "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1783,
-   "access": "public",
-   "impl": {
-    "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 11142
-   },
-   "hash": "86e4d6b23529",
-   "desc": "Adds a cooldown for a specific spell associated with an item to the player's state.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -21149,43 +21111,43 @@
   }
  },
  "Player::RemoveArenaSpellCooldowns@3981bb16:qwen3-5-4b": {
-  "hash": "0f1703121f32",
-  "desc": "Removes spell cooldowns for spells with a recovery time under 10 minutes (or those ignoring arena restrictions), and optionally clears the active pet's spell cooldowns.",
-  "raw": "{\"what\": \"Removes spell cooldowns for spells with a recovery time under 10 minutes (or those ignoring arena restrictions), and optionally clears the active pet's spell cooldowns.\", \"effects\": \"none\"}",
+  "hash": "69903bc9aff5",
+  "desc": "Removes spell cooldowns for spells with less than 10 minutes recovery time or max duration, excluding those on hold or exceeding the time limit; optionally clears all active pet spell cooldowns if requested. Side effects: modifies player spell cooldown state and potentially sends clear cooldown notifications to the client",
+  "raw": "{\"what\": \"Removes spell cooldowns for spells with less than 10 minutes recovery time or max duration, excluding those on hold or exceeding the time limit; optionally clears all active pet spell cooldowns if requested.\", \"effects\": \"modifies player spell cooldown state and potentially sends clear cooldown notifications to the client\"}",
   "entry": {
    "class": "Player",
    "name": "RemoveArenaSpellCooldowns",
    "sig": "void RemoveArenaSpellCooldowns(bool removeActivePetCooldowns = false)",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1794,
+   "line": 1798,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 3570
+    "line": 3652
    },
-   "hash": "0f1703121f32",
-   "desc": "Removes spell cooldowns for spells with a recovery time under 10 minutes (or those ignoring arena restrictions), and optionally clears the active pet's spell cooldowns.",
+   "hash": "69903bc9aff5",
+   "desc": "Removes spell cooldowns for spells with less than 10 minutes recovery time or max duration, excluding those on hold or exceeding the time limit; optionally clears all active pet spell cooldowns if requested. Side effects: modifies player spell cooldown state and potentially sends clear cooldown notifications to the client",
    "ai": true,
    "model": "qwen3.5:4b"
   }
  },
  "Player::RemoveAllSpellCooldown@4dfc0c48:qwen3-5-4b": {
-  "hash": "40b5adf4f94a",
-  "desc": "Calculates an infinite time threshold and iterates through the player's spell cooldown list to clear any spells that have finished cooling down by sending a network message; finally, it clears the entire cooldown list. Side effects: Removes all spell cooldowns from the player's state and sends 'ClearCooldown' messages for completed spells.",
-  "raw": "{\"what\": \"Calculates an infinite time threshold and iterates through the player's spell cooldown list to clear any spells that have finished cooling down by sending a network message; finally, it clears the entire cooldown list.\", \"effects\": \"Removes all spell cooldowns from the player's state and sends 'ClearCooldown' messages for completed spells.\"}",
+  "hash": "355572968a2b",
+  "desc": "Iterates through the player's spell cooldown list to send clear commands for any active spells not currently on hold, then clears the entire cooldown list. Side effects: Removes all spell cooldowns from the player and sends network updates to clients for cleared spells.",
+  "raw": "{\"what\": \"Iterates through the player's spell cooldown list to send clear commands for any active spells not currently on hold, then clears the entire cooldown list.\", \"effects\": \"Removes all spell cooldowns from the player and sends network updates to clients for cleared spells.\"}",
   "entry": {
    "class": "Player",
    "name": "RemoveAllSpellCooldown",
    "sig": "void RemoveAllSpellCooldown()",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1795,
+   "line": 1799,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/Player.cpp",
-    "line": 3605
+    "line": 3686
    },
-   "hash": "40b5adf4f94a",
-   "desc": "Calculates an infinite time threshold and iterates through the player's spell cooldown list to clear any spells that have finished cooling down by sending a network message; finally, it clears the entire cooldown list. Side effects: Removes all spell cooldowns from the player's state and sends 'ClearCooldown' messages for completed spells.",
+   "hash": "355572968a2b",
+   "desc": "Iterates through the player's spell cooldown list to send clear commands for any active spells not currently on hold, then clears the entire cooldown list. Side effects: Removes all spell cooldowns from the player and sends network updates to clients for cleared spells.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -43479,6 +43441,48 @@
    "impl": null,
    "hash": "bed2481ca873",
    "desc": "Sets the internal flag `_createAnnounced` to `true`, indicating that a creation announcement has been made. Side effects: modifies state",
+   "ai": true,
+   "model": "qwen3.5:4b"
+  }
+ },
+ "Creature::AddSpellCooldown@8fcaefb3:qwen3-5-4b": {
+  "hash": "92252c42f020",
+  "desc": "Adds a cooldown for a specific spell to the creature's spell queue, optionally applying category-based recovery times and modifying the spell cooldowns of the creature's owner if they exist.",
+  "raw": "{\"what\": \"Adds a cooldown for a specific spell to the creature's spell queue, optionally applying category-based recovery times and modifying the spell cooldowns of the creature's owner if they exist.\", \"effects\": \"none\"}",
+  "entry": {
+   "class": "Creature",
+   "name": "AddSpellCooldown",
+   "sig": "void AddSpellCooldown(uint32 spell_id, uint32 /*itemid*/, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false, bool onHold = false)",
+   "file": "src/server/game/Entities/Creature/Creature.h",
+   "line": 195,
+   "access": "public",
+   "impl": {
+    "file": "src/server/game/Entities/Creature/Creature.cpp",
+    "line": 3057
+   },
+   "hash": "92252c42f020",
+   "desc": "Adds a cooldown for a specific spell to the creature's spell queue, optionally applying category-based recovery times and modifying the spell cooldowns of the creature's owner if they exist.",
+   "ai": true,
+   "model": "qwen3.5:4b"
+  }
+ },
+ "Player::AddSpellCooldown@31978447:qwen3-5-4b": {
+  "hash": "fcff37423192",
+  "desc": "Adds a spell cooldown for the player by delegating to the internal implementation with a default source ID of 0.",
+  "raw": "{\"what\": \"Adds a spell cooldown for the player by delegating to the internal implementation with a default source ID of 0.\", \"effects\": \"none\"}",
+  "entry": {
+   "class": "Player",
+   "name": "AddSpellCooldown",
+   "sig": "void AddSpellCooldown(uint32 spell_id, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false, bool onHold = false)",
+   "file": "src/server/game/Entities/Player/Player.h",
+   "line": 1787,
+   "access": "public",
+   "impl": {
+    "file": "src/server/game/Entities/Player/Player.cpp",
+    "line": 11252
+   },
+   "hash": "fcff37423192",
+   "desc": "Adds a spell cooldown for the player by delegating to the internal implementation with a default source ID of 0.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
