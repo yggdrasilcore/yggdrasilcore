@@ -42180,22 +42180,22 @@
   }
  },
  "Unit::SendMoveRoot@6c32df59:qwen3-5-4b": {
-  "hash": "001fb625e4cb",
-  "desc": "Updates the unit's movement flags based on the apply parameter, sends a network packet to inform other clients of the root state change (either Spline Move Root/Unroot for uncontrolled units or Force Move Root/Unroot for controlled units), and handles stopping movement if the client is null. Side effects: modifies internal movement flags, sends network packets, increments order counter",
-  "raw": "{\"what\": \"Updates the unit's movement flags based on the apply parameter, sends a network packet to inform other clients of the root state change (either Spline Move Root/Unroot for uncontrolled units or Force Move Root/Unroot for controlled units), and handles stopping movement if the client is null.\", \"effects\": \"modifies internal movement flags, sends network packets, increments order counter\"}",
+  "hash": "aaf4f835e4cd",
+  "desc": "Updates the unit's movement flags based on the 'apply' parameter (adding or removing ROOT flag) and sends a network packet to clients or the world depending on whether the unit is controlled by a player. Side effects: Removes MOVEMENTFLAG_MASK_MOVING flags if applying root, adds MOVEMENTFLAG_ROOT; removes MOVEMENTFLAG_ROOT if unapplying; stops moving if no client and applying root; sends SMSG_SPLINE_MOVE_ROOT/UNROOT to world or SMSG_FORCE_MOVE_ROOT/UNROOT to specific client with order counter.",
+  "raw": "{\"what\": \"Updates the unit's movement flags based on the 'apply' parameter (adding or removing ROOT flag) and sends a network packet to clients or the world depending on whether the unit is controlled by a player.\", \"effects\": \"Removes MOVEMENTFLAG_MASK_MOVING flags if applying root, adds MOVEMENTFLAG_ROOT; removes MOVEMENTFLAG_ROOT if unapplying; stops moving if no client and applying root; sends SMSG_SPLINE_MOVE_ROOT/UNROOT to world or SMSG_FORCE_MOVE_ROOT/UNROOT to specific client with order counter.\"}",
   "entry": {
    "class": "Unit",
    "name": "SendMoveRoot",
    "sig": "void SendMoveRoot(bool state)",
    "file": "src/server/game/Entities/Unit/Unit.h",
-   "line": 2102,
+   "line": 2101,
    "access": "protected",
    "impl": {
     "file": "src/server/game/Entities/Unit/Unit.cpp",
-    "line": 18432
+    "line": 18434
    },
-   "hash": "001fb625e4cb",
-   "desc": "Updates the unit's movement flags based on the apply parameter, sends a network packet to inform other clients of the root state change (either Spline Move Root/Unroot for uncontrolled units or Force Move Root/Unroot for controlled units), and handles stopping movement if the client is null. Side effects: modifies internal movement flags, sends network packets, increments order counter",
+   "hash": "aaf4f835e4cd",
+   "desc": "Updates the unit's movement flags based on the 'apply' parameter (adding or removing ROOT flag) and sends a network packet to clients or the world depending on whether the unit is controlled by a player. Side effects: Removes MOVEMENTFLAG_MASK_MOVING flags if applying root, adds MOVEMENTFLAG_ROOT; removes MOVEMENTFLAG_ROOT if unapplying; stops moving if no client and applying root; sends SMSG_SPLINE_MOVE_ROOT/UNROOT to world or SMSG_FORCE_MOVE_ROOT/UNROOT to specific client with order counter.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
