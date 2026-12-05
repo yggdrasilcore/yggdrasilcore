@@ -21473,22 +21473,22 @@
   }
  },
  "Player::UpdateZone@ff02473c:qwen3-5-4b": {
-  "hash": "01a47f4babd6",
-  "desc": "Updates the player's current zone and area by notifying relevant game managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger positions. Side effects: modifies internal state variables m_zoneUpdateId and m_areaUpdateId; triggers external manager callbacks; sends movement heartbeat packets to clients with vehicles",
-  "raw": "{\"what\": \"Updates the player's current zone and area by notifying relevant game managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger positions.\", \"effects\": \"modifies internal state variables m_zoneUpdateId and m_areaUpdateId; triggers external manager callbacks; sends movement heartbeat packets to clients with vehicles\"}",
+  "hash": "9eacb5ea57a3",
+  "desc": "Updates the player's current zone and area by notifying relevant managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger movement information if applicable. Side effects: Removes auras for already removed zones, updates zone IDs in multiple game systems, modifies guild member data, and sends movement heartbeat packets to vehicles.",
+  "raw": "{\"what\": \"Updates the player's current zone and area by notifying relevant managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger movement information if applicable.\", \"effects\": \"Removes auras for already removed zones, updates zone IDs in multiple game systems, modifies guild member data, and sends movement heartbeat packets to vehicles.\"}",
   "entry": {
    "class": "Player",
    "name": "UpdateZone",
    "sig": "void UpdateZone(uint32 newZone, uint32 newArea, bool force = false)",
    "file": "src/server/game/Entities/Player/Player.h",
-   "line": 1844,
+   "line": 1847,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Player/PlayerUpdates.cpp",
-    "line": 1277
+    "line": 1294
    },
-   "hash": "01a47f4babd6",
-   "desc": "Updates the player's current zone and area by notifying relevant game managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger positions. Side effects: modifies internal state variables m_zoneUpdateId and m_areaUpdateId; triggers external manager callbacks; sends movement heartbeat packets to clients with vehicles",
+   "hash": "9eacb5ea57a3",
+   "desc": "Updates the player's current zone and area by notifying relevant managers (Outdoor PvP, World State, Battlefield) of the transition, updating guild member data, and synchronizing vehicle passenger movement information if applicable. Side effects: Removes auras for already removed zones, updates zone IDs in multiple game systems, modifies guild member data, and sends movement heartbeat packets to vehicles.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
