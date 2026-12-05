@@ -513,7 +513,7 @@ void Aura::_ApplyForTarget(Unit* target, Unit* caster, AuraApplication* auraApp)
         }
         else
         {
-            caster->ToCreature()->AddSpellCooldown(m_spellInfo->Id, 0, infinityCooldownDelay);
+            caster->ToCreature()->AddSpellCooldown(m_spellInfo->Id, 0, 0, false, false, true);
         }
     }
 }

@@ -540,10 +540,11 @@ struct TrainerSpellData
 struct CreatureSpellCooldown
 {
     CreatureSpellCooldown()  = default;
-    CreatureSpellCooldown(uint16 categoryId, uint32 endTime) : category(categoryId), end(endTime) { }
+    CreatureSpellCooldown(uint16 categoryId, int64 endTime, bool onHold_ = false) : category(categoryId), end(endTime), onHold(onHold_) { }
 
     uint16 category{0};
-    uint32 end{0};
+    int64 end{0};
+    bool onHold{false};
 };
 
 typedef std::map<uint32, CreatureSpellCooldown> CreatureSpellCooldowns;
