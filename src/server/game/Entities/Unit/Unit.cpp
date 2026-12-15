@@ -18472,6 +18472,14 @@ void Unit::SendMoveRoot(bool apply)
         data << counter;
         client->GetSession()->SendPacket(&data);
         client->GetSession()->IncrementOrderCounter();
+
+        // The client acks with this exact counter; remember it so the ack can be
+        // matched even though the ROOT movement flag is not echoed in it.
+        Player* controller = const_cast<Player*>(client);
+        if (apply)
+            controller->SetPendingRoot(counter);
+        else
+            controller->SetPendingUnroot(counter);
     }
 }
 
