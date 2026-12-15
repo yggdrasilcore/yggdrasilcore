@@ -1,4 +1,7 @@
 ARG UBUNTU_VERSION=22.04 # lts
+# Digest of ubuntu:$UBUNTU_VERSION. Pinning it keeps a Canonical rebuild of the
+# tag from invalidating every layer above the base image; bump it deliberately.
+ARG UBUNTU_DIGEST=sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
 # Build type.
 ARG CTYPE="RelWithDebInfo"
@@ -7,7 +10,7 @@ ARG CMAKE_EXTRA_OPTIONS=""
 
 # This target lays out the general directory skeleton for YggdrasilCore,
 # This target isn't intended to be directly used
-FROM ubuntu:$UBUNTU_VERSION AS skeleton
+FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST} AS skeleton
 
 # Note: ARG instructions defined after FROM are available in this build stage.
 # Placing ARG TZ here (after FROM) ensures it is accessible for configuring the timezone below.
@@ -64,7 +67,6 @@ RUN apt-get update                                                     \
         libboost-filesystem-dev libboost-program-options-dev              \
         libboost-iostreams-dev libboost-regex-dev libboost-thread-dev      \
         libreadline-dev libncurses5-dev zlib1g-dev libbz2-dev             \
-    && dpkg -s libmysqlclient-dev | grep '^Version' | cut -d' ' -f2 > /mysql-client-version \
     && rm -rf /var/lib/apt/lists/*
 
 # The cache has to be written to the mount, otherwise ccache stores it in
@@ -242,7 +244,7 @@ RUN --mount=type=cache,target=/ccache,id=yggdrasilcore-ccache,sharing=shared \
 # Republishes the ccache cache mount into the stage filesystem so the workflow
 # can extract it with `--output type=local` and cache it between jobs. Never
 # part of a normal image build.
-FROM alpine:3.20 AS ccache-export
+FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS ccache-export
 
 ARG CACHEBUST=1
 
@@ -266,9 +268,6 @@ ARG GROUP_ID=1000
 ARG DOCKER_USER=ycore
 
 ENV YCORE_COMPONENT=undefined
-
-# The version of the MySQL client library the binaries were linked against.
-COPY --from=build-toolchain /mysql-client-version /mysql-client-version
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -308,10 +307,17 @@ ENV YC_UPDATES_ENABLE_DATABASES=0
 ENV YC_DISABLE_INTERACTIVE=1
 ENV YC_CLOSE_IDLE_CONNECTIONS=0
 
+# The exact MySQL client library the binary was linked against, taken from the
+# build stage: the apt archive only keeps the current mysql build, so pinning an
+# exact version can not be resolved once Ubuntu publishes the next one.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 \
-      libmysqlclient21=$(cat /mysql-client-version) && \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \
@@ -361,11 +367,16 @@ ENV YC_UPDATES_ENABLE_DATABASES=0
 ENV YC_DISABLE_INTERACTIVE=1
 ENV YC_CLOSE_IDLE_CONNECTIONS=0
 
+# Same library as the authserver: the exact build the binaries were linked against.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 zlib1g \
-      libmysqlclient21=$(cat /mysql-client-version) \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common \
       libreadline8 libncurses6 && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \
@@ -405,10 +416,12 @@ ENV YCORE_COMPONENT=dbimport
 
 # The database updater applies the SQL files with the mysql client, it spawns
 # the executable (see the StartProcess call in DBUpdater.h).
+# The mysql client binary pulls in the current libmysqlclient21 anyway, so this
+# image follows the archive instead of pinning a build that may be gone.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       libssl3 libdw1 zlib1g \
-      libmysqlclient21=$(cat /mysql-client-version) \
+      libmysqlclient21 \
       default-mysql-client && \
     rm -rf /var/lib/apt/lists/*
 
