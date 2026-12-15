@@ -259,8 +259,8 @@ RUN --mount=type=bind,source=var/docker/ccache,target=/ccache-seed \
 #############################
 # Only the C++ runtime is shared by every service binary. The rest is installed
 # by the image that needs it: libssl3, libdw1 (the DWARF reader of the crash
-# handler, linked into the common library), libmysqlclient21, zlib1g,
-# libreadline8, libncurses6 and libbz2-1.0.
+# handler, linked into the common library), the MySQL client library copied from
+# the build stage, zlib1g, libreadline8, libncurses6 and libbz2-1.0.
 FROM skeleton AS runtime
 
 ARG USER_ID=1000
@@ -414,15 +414,20 @@ LABEL description="YggdrasilCore Database Import tool"
 
 ENV YCORE_COMPONENT=dbimport
 
+# Same library as the other services: the exact build the binaries were linked
+# against. The mysql client binary the updater spawns does not depend on
+# libmysqlclient21, so no apt copy can shadow it.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 # The database updater applies the SQL files with the mysql client, it spawns
 # the executable (see the StartProcess call in DBUpdater.h).
-# The mysql client binary pulls in the current libmysqlclient21 anyway, so this
-# image follows the archive instead of pinning a build that may be gone.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 zlib1g \
-      libmysqlclient21 \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common \
       default-mysql-client && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \
