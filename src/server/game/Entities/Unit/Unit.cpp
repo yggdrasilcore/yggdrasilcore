@@ -19867,10 +19867,31 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
     {
+        // The client does not start a fall by itself after the transport exit
+        // spline, and every movement packet is rejected while a spline runs, so
+        // an exit in the air would end at the seat height and stay there. Aim
+        // the spline at the ground and let it fall, like MoveFall does.
+        bool falling = false;
+        if (player && !player->CanFly() && !player->HasHoverAura())
+        {
+            float groundZ = GetMapHeight(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), true, MAX_FALL_DISTANCE);
+            if (groundZ > INVALID_HEIGHT && pos.GetPositionZ() > groundZ + 0.1f)
+            {
+                pos.m_positionZ = groundZ + GetHoverHeight();
+                falling = true;
+            }
+        }
+
         Movement::MoveSplineInit init(this);
         init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
         init.SetFacing(vehicleBase->GetOrientation());
         init.SetTransportExit();
+        if (falling)
+        {
+            init.SetFall();
+            AddUnitMovementFlag(MOVEMENTFLAG_FALLING);
+            m_movementInfo.SetFallTime(0);
+        }
         init.Launch();
     }
     else
