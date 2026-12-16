@@ -633,6 +633,17 @@ bool WorldSession::VerifyMovementInfo(MovementInfo const& movementInfo, Player* 
 bool WorldSession::ProcessMovementInfo(MovementInfo& movementInfo, Unit* mover, Player* plrMover, WorldPacket& recvData)
 {
     Opcodes opcode = (Opcodes)recvData.GetOpcode();
+
+    // The client aborts the vehicle exit spline as soon as it starts falling and
+    // reports the fall. Follow the client instead of keeping the server at the
+    // seat height, which would snap the player back when the spline ends.
+    if (plrMover && plrMover == _player && _player->IsVehicleExitSpline() &&
+        movementInfo.HasMovementFlag(MOVEMENTFLAG_FALLING))
+    {
+        _player->SetVehicleExitSpline(false);
+        _player->DisableSpline();
+    }
+
     if (!VerifyMovementInfo(movementInfo, plrMover, mover, opcode))
         return false;
 
