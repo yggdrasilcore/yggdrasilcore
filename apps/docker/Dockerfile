@@ -1,7 +1,4 @@
 ARG UBUNTU_VERSION=22.04 # lts
-# Digest of ubuntu:$UBUNTU_VERSION. Pinning it keeps a Canonical rebuild of the
-# tag from invalidating every layer above the base image; bump it deliberately.
-ARG UBUNTU_DIGEST=sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 
 # Build type.
 ARG CTYPE="RelWithDebInfo"
@@ -10,7 +7,7 @@ ARG CMAKE_EXTRA_OPTIONS=""
 
 # This target lays out the general directory skeleton for YggdrasilCore,
 # This target isn't intended to be directly used
-FROM ubuntu:${UBUNTU_VERSION}@${UBUNTU_DIGEST} AS skeleton
+FROM ubuntu:$UBUNTU_VERSION AS skeleton
 
 # Note: ARG instructions defined after FROM are available in this build stage.
 # Placing ARG TZ here (after FROM) ensures it is accessible for configuring the timezone below.
@@ -244,7 +241,7 @@ RUN --mount=type=cache,target=/ccache,id=yggdrasilcore-ccache,sharing=shared \
 # Republishes the ccache cache mount into the stage filesystem so the workflow
 # can extract it with `--output type=local` and cache it between jobs. Never
 # part of a normal image build.
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS ccache-export
+FROM alpine:3.20 AS ccache-export
 
 ARG CACHEBUST=1
 
