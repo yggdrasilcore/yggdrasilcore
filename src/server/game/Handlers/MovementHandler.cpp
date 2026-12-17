@@ -640,8 +640,15 @@ bool WorldSession::VerifyMovementInfo(MovementInfo const& movementInfo, Player* 
     // Root acks are exempt: the client never echoes MOVEMENTFLAG_ROOT, and they are
     // matched against the pending order counters in HandleMoveRootAck instead.
     if (opcode != CMSG_FORCE_MOVE_UNROOT_ACK && opcode != CMSG_FORCE_MOVE_ROOT_ACK)
-        if ((mover->IsRooted() || mover->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED)) && (!movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT) || movementInfo.HasMovementFlag(MOVEMENTFLAG_MASK_MOVING)))
-            return false;
+        if ((mover->IsRooted() || mover->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED)) && !mover->GetVehicle())
+        {
+            // A vertical fall cannot move the unit horizontally, so let it through.
+            uint32 const forbiddenMoving = MOVEMENTFLAG_MASK_MOVING & ~(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
+            bool const falling = movementInfo.HasMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
+            if (!falling || movementInfo.HasMovementFlag(forbiddenMoving) ||
+                movementInfo.pos.GetExactDist2d(&mover->m_movementInfo.pos) > 0.5f)
+                return false;
+        }
 
     return true;
 }
