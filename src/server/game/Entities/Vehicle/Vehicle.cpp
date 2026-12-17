@@ -765,9 +765,19 @@ void Vehicle::TeleportVehicle(float x, float y, float z, float ang)
         {
             if (passenger->IsPlayer())
             {
-                passenger->ToPlayer()->SetMover(passenger);
-                passenger->NearTeleportTo(x, y, z, ang, false, true);
-                passenger->ToPlayer()->ScheduleDelayedOperation(DELAYED_VEHICLE_TELEPORT);
+                // A self teleport while the client still has the player attached
+                // to the vehicle is resolved against an unresolved transport,
+                // which shows the player at the map origin until the next
+                // update. Move the transport on the passenger's client instead;
+                // it derives its own position from the base.
+                MovementInfo mi = _me->m_movementInfo;
+                mi.guid = _me->GetGUID();
+                mi.pos.Relocate(x, y, z, ang);
+                mi.time = getMSTime();
+
+                WorldPacket data(MSG_MOVE_HEARTBEAT, 64);
+                passenger->ToPlayer()->GetSession()->WriteMovementInfo(&data, &mi);
+                passenger->ToPlayer()->GetSession()->SendPacket(&data);
             }
             else if (passenger->IsCreature() && passenger->GetVehicleKit())
                 passenger->GetVehicleKit()->TeleportVehicle(x, y, z, ang);
