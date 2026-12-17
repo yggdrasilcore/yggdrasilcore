@@ -760,14 +760,28 @@ void Vehicle::TeleportVehicle(float x, float y, float z, float ang)
     _me->GetMap()->LoadGrid(x, y);
     _me->NearTeleportTo(x, y, z, ang, true);
 
-    // Player passengers derive their position from the vehicle on the client,
-    // so the base teleport above already moves them. Sending them their own
-    // teleport or a transport heartbeat makes the client resolve it against the
-    // transport and snap them to the map origin.
     for (SeatMap::const_iterator itr = Seats.begin(); itr != Seats.end(); ++itr)
         if (Unit* passenger = ObjectAccessor::GetUnit(*GetBase(), itr->second.Passenger.Guid))
-            if (passenger->IsCreature() && passenger->GetVehicleKit())
+        {
+            if (passenger->IsPlayer())
+            {
+                // A self teleport while the client still has the player attached
+                // to the vehicle is resolved against an unresolved transport,
+                // which shows the player at the map origin until the next
+                // update. Move the transport on the passenger's client instead;
+                // it derives its own position from the base.
+                MovementInfo mi = _me->m_movementInfo;
+                mi.guid = _me->GetGUID();
+                mi.pos.Relocate(x, y, z, ang);
+                mi.time = getMSTime();
+
+                WorldPacket data(MSG_MOVE_HEARTBEAT, 64);
+                passenger->ToPlayer()->GetSession()->WriteMovementInfo(&data, &mi);
+                passenger->ToPlayer()->GetSession()->SendPacket(&data);
+            }
+            else if (passenger->IsCreature() && passenger->GetVehicleKit())
                 passenger->GetVehicleKit()->TeleportVehicle(x, y, z, ang);
+        }
 }
 
 void Vehicle::InitMovementInfoForBase()
