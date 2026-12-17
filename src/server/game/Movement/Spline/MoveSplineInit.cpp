@@ -706,6 +706,9 @@ namespace
 
     int32 MoveSplineInit::Launch()
     {
+        // A new spline replaces any vehicle exit spline still pending.
+        unit->SetVehicleExitSpline(false);
+
         if (unit->IsCreature())
         {
             Creature* creature = unit->ToCreature();

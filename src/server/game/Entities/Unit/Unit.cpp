@@ -597,6 +597,7 @@ void Unit::UpdateSplineMovement(uint32 t_diff)
     if (arrived)
     {
         DisableSpline();
+        SetVehicleExitSpline(false);
 
         if (movespline->HasAnimation() && IsCreature() && IsAlive())
             SetByteValue(UNIT_FIELD_BYTES_1, UNIT_BYTES_1_OFFSET_ANIM_TIER, movespline->GetAnimationType());
@@ -18472,6 +18473,14 @@ void Unit::SendMoveRoot(bool apply)
         data << counter;
         client->GetSession()->SendPacket(&data);
         client->GetSession()->IncrementOrderCounter();
+
+        // The client acks with this exact counter; remember it so the ack can be
+        // matched even though the ROOT movement flag is not echoed in it.
+        Player* controller = const_cast<Player*>(client);
+        if (apply)
+            controller->SetPendingRoot(counter);
+        else
+            controller->SetPendingUnroot(counter);
     }
 }
 
@@ -19864,6 +19873,8 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         init.SetFacing(vehicleBase->GetOrientation());
         init.SetTransportExit();
         init.Launch();
+        if (player)
+            SetVehicleExitSpline(true);
     }
     else
     {
