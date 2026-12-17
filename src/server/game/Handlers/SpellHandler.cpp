@@ -795,7 +795,10 @@ void WorldSession::HandleMirrorImageDataRequest(WorldPacket& recvData)
                 data << uint32(0);
             else if (Item const* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, *itr))
             {
-                uint32 displayInfoId = item->GetTemplate()->DisplayInfoID;
+                // Use the entry the player actually displays (e.g. transmogged), not the equipped item's own entry.
+                uint32 visibleEntry = player->GetUInt32Value(PLAYER_VISIBLE_ITEM_1_ENTRYID + (uint32(*itr) * 2));
+                ItemTemplate const* visibleProto = visibleEntry ? sObjectMgr->GetItemTemplate(visibleEntry) : nullptr;
+                uint32 displayInfoId = visibleProto ? visibleProto->DisplayInfoID : item->GetTemplate()->DisplayInfoID;
 
                 sScriptMgr->OnGlobalMirrorImageDisplayItem(item, displayInfoId);
 
