@@ -19881,7 +19881,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         bool const clientFall = airborne && IsAlive() &&
             (player->HasFeatherFallAura() || player->CanFly() || player->HasHoverAura());
 
-        if (!clientFall)
+        if (clientFall)
+        {
+            // Slow fall keeps the client's physics, but it still has to enter the
+            // fall: hand it a velocity it must react to.
+            if (airborne && IsAlive() && !player->CanFly() && !player->HasHoverAura())
+                player->KnockbackFrom(player->GetPositionX(), player->GetPositionY(), 0.5f, 0.5f);
+        }
+        else
         {
             Movement::MoveSplineInit init(this);
             // Fall to the ground instead of ending at the vehicle position.
