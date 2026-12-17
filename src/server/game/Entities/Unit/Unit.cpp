@@ -19868,13 +19868,38 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
     {
-        Movement::MoveSplineInit init(this);
-        init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
-        init.SetFacing(vehicleBase->GetOrientation());
-        init.SetTransportExit();
-        init.Launch();
-        if (player)
-            SetVehicleExitSpline(true);
+        // The transport exit spline ends at the vehicle position and vetoes all
+        // movement packets while it runs, which pulls a player who starts
+        // falling back up. The heartbeat above already cleared the client's
+        // attachment, so a living player released in the air from a vehicle
+        // that is dead or leaving the world is left to the client's fall
+        // (parachute and slow fall included) and gets no spline.
+        bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
+        bool airborne = false;
+        float groundZ = INVALID_HEIGHT;
+        if (player && vehicleGone && !player->GetTransport())
+        {
+            groundZ = GetMapHeight(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), true, MAX_FALL_DISTANCE);
+            airborne = groundZ <= INVALID_HEIGHT || pos.GetPositionZ() > groundZ + 0.5f;
+        }
+
+        if (!airborne || !IsAlive())
+        {
+            Movement::MoveSplineInit init(this);
+            // A corpse leaving a flying vehicle drops to the ground instead of
+            // hanging at the seat's height.
+            if (airborne && groundZ > INVALID_HEIGHT)
+            {
+                pos.m_positionZ = groundZ;
+                init.SetFall();
+            }
+            init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
+            init.SetFacing(vehicleBase->GetOrientation());
+            init.SetTransportExit();
+            init.Launch();
+            if (player)
+                SetVehicleExitSpline(true);
+        }
     }
     else
     {
