@@ -41,6 +41,7 @@
 #include "TradeData.h"
 #include "Unit.h"
 #include "WorldSession.h"
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -199,10 +200,11 @@ typedef GuidList WhisperListContainer;
 
 struct SpellCooldown
 {
-    uint32 end;
-    uint16 category;
-    uint32 itemid;
-    uint32 maxduration;
+    int64 end{0};
+    uint16 category{0};
+    uint32 itemid{0};
+    uint32 maxduration{0};
+    bool onHold{false};
     bool sendToSpectator: 1;
     bool needSendToClient: 1;
 };
@@ -1783,8 +1785,8 @@ public:
     [[nodiscard]] bool HasSpellItemCooldown(uint32 spell_id, uint32 itemid) const override;
     [[nodiscard]] uint32 GetSpellCooldownDelay(uint32 spell_id) const;
     void AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 itemId, Spell* spell = nullptr, bool infinityCooldown = false);
-    void AddSpellCooldown(uint32 spell_id, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false) override;
-    void _AddSpellCooldown(uint32 spell_id, uint16 categoryId, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false);
+    void AddSpellCooldown(uint32 spell_id, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false, bool onHold = false) override;
+    void _AddSpellCooldown(uint32 spell_id, uint16 categoryId, uint32 itemid, uint32 end_time, bool needSendToClient = false, bool forceSendToSpectator = false, bool onHold = false);
     void ModifySpellCooldown(uint32 spellId, int32 cooldown);
     void SendCooldownEvent(SpellInfo const* spellInfo, uint32 itemId = 0, Spell* spell = nullptr, bool setCooldown = true);
     void ProhibitSpellSchool(SpellSchoolMask idSchoolMask, uint32 unTimeMs) override;
@@ -2338,6 +2340,16 @@ public:
         m_lastFallZ = z;
     }
     void HandleFall(MovementInfo const& movementInfo);
+
+    // Order counter of the last SMSG_FORCE_MOVE_ROOT/UNROOT sent to this player's
+    // client, used to match the client's ack instead of the movement flag (which
+    // ReadMovementInfo always strips from client packets).
+    void SetPendingRoot(uint32 counter) { _pendingRootCounter = counter; }
+    void SetPendingUnroot(uint32 counter) { _pendingUnrootCounter = counter; }
+    void ClearPendingRoot() { _pendingRootCounter.reset(); }
+    void ClearPendingUnroot() { _pendingUnrootCounter.reset(); }
+    [[nodiscard]] bool MatchesPendingRoot(uint32 counter) const { return _pendingRootCounter && *_pendingRootCounter == counter; }
+    [[nodiscard]] bool MatchesPendingUnroot(uint32 counter) const { return _pendingUnrootCounter && *_pendingUnrootCounter == counter; }
 
     [[nodiscard]] bool canFlyInZone(uint32 mapid, uint32 zone, SpellInfo const* bySpell);
 
@@ -2966,6 +2978,9 @@ private:
 
     uint32 m_lastFallTime;
     float  m_lastFallZ;
+
+    std::optional<uint32> _pendingRootCounter;
+    std::optional<uint32> _pendingUnrootCounter;
 
     int32 m_MirrorTimer[MAX_TIMERS];
     uint8 m_MirrorTimerFlags;

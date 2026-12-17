@@ -761,7 +761,7 @@ void Pet::Update(uint32 diff)
                                 GetCharmInfo()->SetIsReturning(false);
                                 GetCharmInfo()->SaveStayPosition(true);
 
-                                AddSpellCooldown(tempspell, 0, spellInfo->IsCooldownStartedOnEvent() ? infinityCooldownDelay : 0);
+                                AddSpellCooldown(tempspell, 0, 0, false, false, spellInfo->IsCooldownStartedOnEvent());
 
                                 CastSpell(tempspellTarget, tempspell, false);
                                 m_tempspell = 0;
@@ -1528,23 +1528,22 @@ void Pet::_SaveSpellCooldowns(CharacterDatabaseTransaction trans)
     trans->Append(stmt);
 
     time_t curTime = GameTime::GetGameTime().count();
-    uint32 curMSTime = GameTime::GetGameTimeMS().count();
-    uint32 infTime   = curMSTime + infinityCooldownDelayCheck;
+    int64 curMSTime = GameTime::GetGameTimeMS().count();
 
-    // remove oudated and save active
+    // remove outdated and save active
     CreatureSpellCooldowns::iterator itr, itr2;
     for (itr = m_CreatureSpellCooldowns.begin(); itr != m_CreatureSpellCooldowns.end();)
     {
         itr2 = itr;
         ++itr;
 
-        if (itr2->second.end <= curMSTime + 1000)
+        if (!itr2->second.onHold && itr2->second.end <= curMSTime + 1000)
         {
             m_CreatureSpellCooldowns.erase(itr2);
         }
-        else if (itr2->second.end <= infTime)
+        else if (!itr2->second.onHold)
         {
-            uint32 cooldown = ((itr2->second.end - curMSTime) / IN_MILLISECONDS) + curTime;
+            uint64 cooldown = uint64(((itr2->second.end - curMSTime) / IN_MILLISECONDS) + curTime);
             stmt = CharacterDatabase.GetPreparedStatement(CHAR_INS_PET_SPELL_COOLDOWN);
             stmt->SetData(0, m_charmInfo->GetPetNumber());
             stmt->SetData(1, itr2->first);

@@ -621,8 +621,10 @@ bool WorldSession::VerifyMovementInfo(MovementInfo const& movementInfo, Player* 
     }
 
     // rooted mover sent packet without root or moving AND root - ignore, due to client crash possibility
-    if (opcode != CMSG_FORCE_MOVE_UNROOT_ACK)
-        if (mover->IsRooted() && (!movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT) || movementInfo.HasMovementFlag(MOVEMENTFLAG_MASK_MOVING)))
+    // Root acks are exempt: the client never echoes MOVEMENTFLAG_ROOT, and they are
+    // matched against the pending order counters in HandleMoveRootAck instead.
+    if (opcode != CMSG_FORCE_MOVE_UNROOT_ACK && opcode != CMSG_FORCE_MOVE_ROOT_ACK)
+        if ((mover->IsRooted() || mover->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED)) && (!movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT) || movementInfo.HasMovementFlag(MOVEMENTFLAG_MASK_MOVING)))
             return false;
 
     return true;
@@ -631,6 +633,17 @@ bool WorldSession::VerifyMovementInfo(MovementInfo const& movementInfo, Player* 
 bool WorldSession::ProcessMovementInfo(MovementInfo& movementInfo, Unit* mover, Player* plrMover, WorldPacket& recvData)
 {
     Opcodes opcode = (Opcodes)recvData.GetOpcode();
+
+    // The client aborts the vehicle exit spline as soon as it starts falling and
+    // reports the fall. Follow the client instead of keeping the server at the
+    // seat height, which would snap the player back when the spline ends.
+    if (plrMover && plrMover == _player && _player->IsVehicleExitSpline() &&
+        movementInfo.HasMovementFlag(MOVEMENTFLAG_FALLING))
+    {
+        _player->SetVehicleExitSpline(false);
+        _player->DisableSpline();
+    }
+
     if (!VerifyMovementInfo(movementInfo, plrMover, mover, opcode))
         return false;
 
@@ -1041,16 +1054,12 @@ void WorldSession::HandleMoveRootAck(WorldPacket& recvData)
     if (mover->GetGUID() != guid)
         return;
 
-    if (recvData.GetOpcode() == CMSG_FORCE_MOVE_UNROOT_ACK) // unroot case
-    {
-        if (!mover->m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT))
-            return;
-    }
-    else // root case
-    {
-        if (mover->m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT))
-            return;
-    }
+    // The client echoes the order counter of the force root/unroot it answers, and
+    // MOVEMENTFLAG_ROOT cannot be used to match it: ReadMovementInfo strips the flag
+    // from client packets and SendMoveRoot already set/cleared the server copy.
+    bool const unrootAck = recvData.GetOpcode() == CMSG_FORCE_MOVE_UNROOT_ACK;
+    if (unrootAck ? !_player->MatchesPendingUnroot(counter) : !_player->MatchesPendingRoot(counter))
+        return;
 
     // stale async ack from before the last map change: ignore
     if (_player->GetMapChangeOrderCounter() && counter <= _player->GetMapChangeOrderCounter())
@@ -1062,7 +1071,12 @@ void WorldSession::HandleMoveRootAck(WorldPacket& recvData)
     if (!ProcessMovementInfo(movementInfo, mover, _player, recvData))
         return;
 
-    WorldPacket data(recvData.GetOpcode() == CMSG_FORCE_MOVE_UNROOT_ACK ? MSG_MOVE_UNROOT : MSG_MOVE_ROOT);
+    if (unrootAck)
+        _player->ClearPendingUnroot();
+    else
+        _player->ClearPendingRoot();
+
+    WorldPacket data(unrootAck ? MSG_MOVE_UNROOT : MSG_MOVE_ROOT);
     WriteMovementInfo(&data, &movementInfo);
     mover->SendMessageToSet(&data, _player);
 }

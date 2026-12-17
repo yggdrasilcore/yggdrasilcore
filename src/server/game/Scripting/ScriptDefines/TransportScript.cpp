@@ -20,37 +20,58 @@
 #include "ScriptMgrMacros.h"
 #include "Transport.h"
 
-void ScriptMgr::OnAddPassenger(Transport* transport, Player* player)
+void ScriptMgr::OnAddPassenger(Transport* transport, WorldObject* passenger)
 {
     ASSERT(transport);
-    ASSERT(player);
+    ASSERT(passenger);
 
-    if (auto tempScript = ScriptRegistry<TransportScript>::GetScriptById(transport->GetScriptId()))
+    ExecuteScript<TransportScript>([=](TransportScript* script)
     {
-        tempScript->OnAddPassenger(transport, player);
-    }
+        script->OnAddPassenger(transport, passenger);
+    });
 }
 
-void ScriptMgr::OnAddCreaturePassenger(Transport* transport, Creature* creature)
+void ScriptMgr::OnRemovePassenger(Transport* transport, WorldObject* passenger)
 {
     ASSERT(transport);
-    ASSERT(creature);
+    ASSERT(passenger);
 
-    if (auto tempScript = ScriptRegistry<TransportScript>::GetScriptById(transport->GetScriptId()))
+    ExecuteScript<TransportScript>([=](TransportScript* script)
     {
-        tempScript->OnAddCreaturePassenger(transport, creature);
-    }
+        script->OnRemovePassenger(transport, passenger);
+    });
 }
 
-void ScriptMgr::OnRemovePassenger(Transport* transport, Player* player)
+void ScriptMgr::OnTransportCreate(Transport* transport)
 {
     ASSERT(transport);
-    ASSERT(player);
 
-    if (auto tempScript = ScriptRegistry<TransportScript>::GetScriptById(transport->GetScriptId()))
+    ExecuteScript<TransportScript>([=](TransportScript* script)
     {
-        tempScript->OnRemovePassenger(transport, player);
-    }
+        script->OnTransportCreate(transport);
+    });
+}
+
+void ScriptMgr::OnTransportEnterMap(Transport* transport, Map* map)
+{
+    ASSERT(transport);
+    ASSERT(map);
+
+    ExecuteScript<TransportScript>([=](TransportScript* script)
+    {
+        script->OnTransportEnterMap(transport, map);
+    });
+}
+
+void ScriptMgr::OnTransportLeaveMap(Transport* transport, Map* map)
+{
+    ASSERT(transport);
+    ASSERT(map);
+
+    ExecuteScript<TransportScript>([=](TransportScript* script)
+    {
+        script->OnTransportLeaveMap(transport, map);
+    });
 }
 
 void ScriptMgr::OnTransportUpdate(Transport* transport, uint32 diff)
@@ -81,10 +102,12 @@ void ScriptMgr::OnTransportDestroy(Transport* transport)
 
 void ScriptMgr::OnRelocate(Transport* transport, uint32 waypointId, uint32 mapId, float x, float y, float z)
 {
-    if (auto tempScript = ScriptRegistry<TransportScript>::GetScriptById(transport->GetScriptId()))
+    ASSERT(transport);
+
+    ExecuteScript<TransportScript>([=](TransportScript* script)
     {
-        tempScript->OnRelocate(transport, waypointId, mapId, x, y, z);
-    }
+        script->OnRelocate(transport, waypointId, mapId, x, y, z);
+    });
 }
 
 TransportScript::TransportScript(const char* name)

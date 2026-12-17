@@ -1293,6 +1293,9 @@ void Player::UpdateArea(uint32 newArea)
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
 {
+    if (!IsInWorld()) // cleanup already removed auras; flight finalize can still call this
+        return;
+
     if (!newZone)
         return;
 
@@ -1322,6 +1325,10 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
                 {
                     MovementInfo mi = base->m_movementInfo;
                     mi.guid = base->GetGUID();
+                    // m_movementInfo is not kept in sync for NPC-driven vehicles: a
+                    // teleport or spline updates the unit position, not this field, so
+                    // it can still hold the spawn/default position (0 0 0).
+                    mi.pos.Relocate(base->GetPositionX(), base->GetPositionY(), base->GetPositionZ(), base->GetOrientation());
                     mi.time = getMSTime();
                     WorldPacket data(MSG_MOVE_HEARTBEAT, 64);
                     GetSession()->WriteMovementInfo(&data, &mi);

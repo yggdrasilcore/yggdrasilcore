@@ -71,6 +71,7 @@
 #include "Vehicle.h"
 #include "World.h"
 #include "WorldPacket.h"
+#include "WorldSession.h"
 #include <cmath>
 
 float baseMoveSpeed[MAX_MOVE_TYPE] =
@@ -596,6 +597,7 @@ void Unit::UpdateSplineMovement(uint32 t_diff)
     if (arrived)
     {
         DisableSpline();
+        SetVehicleExitSpline(false);
 
         if (movespline->HasAnimation() && IsCreature() && IsAlive())
             SetByteValue(UNIT_FIELD_BYTES_1, UNIT_BYTES_1_OFFSET_ANIM_TIER, movespline->GetAnimationType());
@@ -16816,9 +16818,10 @@ void Unit::StopMoving()
     if (movespline->Finalized())
         return;
 
-    // Update position now since Stop does not start a new movement that can be updated later
-    if (movespline->HasStarted())
-        UpdateSplinePosition();
+    // Update position now since Stop does not start a new movement that can be updated later.
+    // A spline launched earlier in this tick has not advanced yet (time_passed == 0), but the
+    // observer already renders from the spline origin; sync the stop position unconditionally.
+    UpdateSplinePosition();
 
     Movement::MoveSplineInit init(this);
     init.Stop();
@@ -18433,19 +18436,21 @@ void Unit::SendMoveRoot(bool apply)
 {
     const Player* client = GetClientControlling();
 
-    // Apply flags in-place when unit currently is not controlled by a player
-    if (!client)
+    if (apply)
     {
-        if (apply)
-        {
-            m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_MASK_MOVING_FLY);
-            m_movementInfo.AddMovementFlag(MOVEMENTFLAG_ROOT);
-            if (!client)
-                StopMoving();
-        }
-        else
-            m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ROOT);
+        // MOVEMENTFLAG_ROOT must not be sent alongside MOVEMENTFLAG_MASK_MOVING.
+        // The 3.3.5a client's movement step returns zero consumed time as soon
+        // as it sees ROOT, while the loop driving it only terminates once that
+        // time reaches the step target, so a moving flag alongside ROOT spins
+        // forever and freezes every client that receives this unit's movement
+        // info. The turn bits stay set, they never reach that step.
+        m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_MASK_MOVING | MOVEMENTFLAG_MASK_MOVING_FLY);
+        m_movementInfo.AddMovementFlag(MOVEMENTFLAG_ROOT);
+        if (!client)
+            StopMoving();
     }
+    else
+        m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ROOT);
 
     if (!IsInWorld())
         return;
@@ -18468,6 +18473,14 @@ void Unit::SendMoveRoot(bool apply)
         data << counter;
         client->GetSession()->SendPacket(&data);
         client->GetSession()->IncrementOrderCounter();
+
+        // The client acks with this exact counter; remember it so the ack can be
+        // matched even though the ROOT movement flag is not echoed in it.
+        Player* controller = const_cast<Player*>(client);
+        if (apply)
+            controller->SetPendingRoot(counter);
+        else
+            controller->SetPendingUnroot(counter);
     }
 }
 
@@ -19839,6 +19852,18 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         SendMessageToSet(&data, false);
     }
 
+    // The exiting player's own client keeps its vehicle attachment unless it is
+    // handed its post-exit movement state; the exit spline alone does not clear it.
+    if (player && player->GetSession())
+    {
+        MovementInfo anchor = player->m_movementInfo;
+        anchor.guid = player->GetGUID();
+        anchor.time = getMSTime();
+        WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
+        player->GetSession()->WriteMovementInfo(&hb, &anchor);
+        player->GetSession()->SendPacket(&hb);
+    }
+
     // xinef: hack for flameleviathan seat vehicle
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
@@ -19848,6 +19873,8 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         init.SetFacing(vehicleBase->GetOrientation());
         init.SetTransportExit();
         init.Launch();
+        if (player)
+            SetVehicleExitSpline(true);
     }
     else
     {

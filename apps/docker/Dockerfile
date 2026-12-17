@@ -64,7 +64,6 @@ RUN apt-get update                                                     \
         libboost-filesystem-dev libboost-program-options-dev              \
         libboost-iostreams-dev libboost-regex-dev libboost-thread-dev      \
         libreadline-dev libncurses5-dev zlib1g-dev libbz2-dev             \
-    && dpkg -s libmysqlclient-dev | grep '^Version' | cut -d' ' -f2 > /mysql-client-version \
     && rm -rf /var/lib/apt/lists/*
 
 # The cache has to be written to the mount, otherwise ccache stores it in
@@ -73,7 +72,7 @@ RUN apt-get update                                                     \
 # include_file_mtime and pch_defines keep the entries valid: the checkout gives
 # every source file a new mtime and the precompiled headers are rebuilt.
 ARG CCACHE_DIR="/ccache"
-ARG CCACHE_MAXSIZE="1000MB"
+ARG CCACHE_MAXSIZE="5GB"
 ARG CCACHE_COMPILERCHECK="content"
 ARG CCACHE_SLOPPINESS="pch_defines,time_macros,include_file_mtime"
 ARG CCACHE_COMPRESS="1"
@@ -257,8 +256,8 @@ RUN --mount=type=bind,source=var/docker/ccache,target=/ccache-seed \
 #############################
 # Only the C++ runtime is shared by every service binary. The rest is installed
 # by the image that needs it: libssl3, libdw1 (the DWARF reader of the crash
-# handler, linked into the common library), libmysqlclient21, zlib1g,
-# libreadline8, libncurses6 and libbz2-1.0.
+# handler, linked into the common library), the MySQL client library copied from
+# the build stage, zlib1g, libreadline8, libncurses6 and libbz2-1.0.
 FROM skeleton AS runtime
 
 ARG USER_ID=1000
@@ -266,9 +265,6 @@ ARG GROUP_ID=1000
 ARG DOCKER_USER=ycore
 
 ENV YCORE_COMPONENT=undefined
-
-# The version of the MySQL client library the binaries were linked against.
-COPY --from=build-toolchain /mysql-client-version /mysql-client-version
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -308,10 +304,17 @@ ENV YC_UPDATES_ENABLE_DATABASES=0
 ENV YC_DISABLE_INTERACTIVE=1
 ENV YC_CLOSE_IDLE_CONNECTIONS=0
 
+# The exact MySQL client library the binary was linked against, taken from the
+# build stage: the apt archive only keeps the current mysql build, so pinning an
+# exact version can not be resolved once Ubuntu publishes the next one.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 \
-      libmysqlclient21=$(cat /mysql-client-version) && \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \
@@ -361,11 +364,16 @@ ENV YC_UPDATES_ENABLE_DATABASES=0
 ENV YC_DISABLE_INTERACTIVE=1
 ENV YC_CLOSE_IDLE_CONNECTIONS=0
 
+# Same library as the authserver: the exact build the binaries were linked against.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 zlib1g \
-      libmysqlclient21=$(cat /mysql-client-version) \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common \
       libreadline8 libncurses6 && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \
@@ -403,13 +411,20 @@ LABEL description="YggdrasilCore Database Import tool"
 
 ENV YCORE_COMPONENT=dbimport
 
+# Same library as the other services: the exact build the binaries were linked
+# against. The mysql client binary the updater spawns does not depend on
+# libmysqlclient21, so no apt copy can shadow it.
+COPY --from=build-toolchain \
+     /usr/lib/*-linux-gnu/libmysqlclient.so.21* \
+     /usr/local/lib/
+
 # The database updater applies the SQL files with the mysql client, it spawns
 # the executable (see the StartProcess call in DBUpdater.h).
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      libssl3 libdw1 zlib1g \
-      libmysqlclient21=$(cat /mysql-client-version) \
+      libssl3 libdw1 zlib1g libzstd1 mysql-common \
       default-mysql-client && \
+    ldconfig && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=$DOCKER_USER:$DOCKER_USER \

@@ -1655,6 +1655,10 @@ void Spell::DoCreateItem(uint8 /*effIndex*/, uint32 itemId)
         return;
     }
 
+    // The hearthstone is unique; innkeeper binding must not try to create another one
+    if (itemId == 6948 && player->HasItemCount(6948, 1, true))
+        return;
+
     uint32 newitemid = itemId;
 
     ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(newitemid);

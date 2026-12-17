@@ -50,6 +50,7 @@ enum Spells
 
     // Bone Spike
     SPELL_IMPALED               = 69065,
+    SPELL_IMPALED_COVER         = 65985,
     SPELL_RIDE_VEHICLE          = 46598,
 
     // Coldflame
@@ -405,6 +406,15 @@ public:
             DoAction(-1337);
         }
 
+        void PassengerBoarded(Unit* passenger, int8 /*seatId*/, bool apply) override
+        {
+            if (apply || !passenger)
+                return;
+
+            passenger->RemoveAurasDueToSpell(SPELL_IMPALED);
+            passenger->RemoveAurasDueToSpell(SPELL_IMPALED_COVER);
+        }
+
         void IsSummonedBy(WorldObject* summoner) override
         {
             if (!summoner)
@@ -423,13 +433,16 @@ public:
                 }
                 ObjectGuid petGUID = summonerUnit->GetPetGUID();
                 summonerUnit->SetPetGUID(ObjectGuid::Empty);
-                me->CastSpell(summonerUnit, SPELL_IMPALED, true);
                 summonerUnit->CastSpell(me, SPELL_RIDE_VEHICLE, true);
+                if (Aura* cover = summonerUnit->AddAura(SPELL_IMPALED_COVER, summonerUnit))
+                    cover->SetDuration(3000);
                 //summoner->ClearUnitState(UNIT_STATE_ONVEHICLE);
                 summonerUnit->SetPetGUID(petGUID);
                 summonerUnit->GetMotionMaster()->Clear();
                 summonerUnit->StopMoving();
                 events.ScheduleEvent(1, 8s);
+                // Apply Impaled only after the mount motion, which clears the emote.
+                events.ScheduleEvent(2, 2500ms);
                 hasTrappedUnit = true;
             }
         }
@@ -463,9 +476,21 @@ public:
 
             events.Update(diff);
 
-            if (events.ExecuteEvent() == 1)
-                if (InstanceScript* instance = me->GetInstanceScript())
-                    instance->SetData(DATA_BONED_ACHIEVEMENT, uint32(false));
+            switch (events.ExecuteEvent())
+            {
+                case 1:
+                    if (InstanceScript* instance = me->GetInstanceScript())
+                        instance->SetData(DATA_BONED_ACHIEVEMENT, uint32(false));
+                    break;
+                case 2:
+                    if (TempSummon* summ = me->ToTempSummon())
+                        if (Unit* trapped = summ->GetSummonerUnit())
+                            if (trapped->IsOnVehicle(me))
+                                me->CastSpell(trapped, SPELL_IMPALED, true);
+                    break;
+                default:
+                    break;
+            }
         }
     };
 
