@@ -706,6 +706,13 @@ bool WorldSession::ProcessMovementInfo(MovementInfo& movementInfo, Unit* mover, 
         sScriptMgr->OnPlayerMove(plrMover, movementInfo, opcode);
     }
 
+    if (movementInfo.GetMovementFlags() & MOVEMENTFLAG_MASK_MOVING_OR_TURN)
+    {
+        if (mover->IsStandState())
+            mover->SetStandState(UNIT_STAND_STATE_STAND);
+        mover->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
+    }
+
     HandleMoverRelocation(movementInfo, mover);
 
     if (plrMover && opcode != CMSG_MOVE_KNOCK_BACK_ACK)
