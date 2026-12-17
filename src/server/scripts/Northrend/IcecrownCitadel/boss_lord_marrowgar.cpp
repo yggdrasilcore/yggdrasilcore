@@ -423,12 +423,12 @@ public:
                 }
                 ObjectGuid petGUID = summonerUnit->GetPetGUID();
                 summonerUnit->SetPetGUID(ObjectGuid::Empty);
+                me->CastSpell(summonerUnit, SPELL_IMPALED, true);
                 summonerUnit->CastSpell(me, SPELL_RIDE_VEHICLE, true);
                 //summoner->ClearUnitState(UNIT_STATE_ONVEHICLE);
                 summonerUnit->SetPetGUID(petGUID);
                 summonerUnit->GetMotionMaster()->Clear();
                 summonerUnit->StopMoving();
-                me->CastSpell(summonerUnit, SPELL_IMPALED, true);
                 events.ScheduleEvent(1, 8s);
                 hasTrappedUnit = true;
             }
