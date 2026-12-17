@@ -406,6 +406,15 @@ public:
             DoAction(-1337);
         }
 
+        void PassengerBoarded(Unit* passenger, int8 /*seatId*/, bool apply) override
+        {
+            if (apply || !passenger)
+                return;
+
+            passenger->RemoveAurasDueToSpell(SPELL_IMPALED);
+            passenger->RemoveAurasDueToSpell(SPELL_IMPALED_COVER);
+        }
+
         void IsSummonedBy(WorldObject* summoner) override
         {
             if (!summoner)
