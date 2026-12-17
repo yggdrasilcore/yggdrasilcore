@@ -435,7 +435,7 @@ public:
                 summonerUnit->SetPetGUID(ObjectGuid::Empty);
                 summonerUnit->CastSpell(me, SPELL_RIDE_VEHICLE, true);
                 if (Aura* cover = summonerUnit->AddAura(SPELL_IMPALED_COVER, summonerUnit))
-                    cover->SetDuration(2500);
+                    cover->SetDuration(3000);
                 //summoner->ClearUnitState(UNIT_STATE_ONVEHICLE);
                 summonerUnit->SetPetGUID(petGUID);
                 summonerUnit->GetMotionMaster()->Clear();
