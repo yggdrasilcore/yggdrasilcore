@@ -11858,6 +11858,7 @@ void Player::SendInitialPacketsAfterAddToMap()
         setCompoundState << uint16(SMSG_FORCE_MOVE_ROOT);
         setCompoundState << GetPackGUID();
         setCompoundState << uint32(counter);
+        SetPendingRoot(counter);
         GetSession()->IncrementOrderCounter();
     }
 
