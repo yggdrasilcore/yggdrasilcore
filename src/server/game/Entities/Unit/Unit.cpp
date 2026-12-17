@@ -19868,8 +19868,6 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
     {
-        // No exit spline for a living player in the air from a dead/removed
-        // vehicle: it ends at the vehicle position and vetoes the client's fall.
         bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
         bool airborne = false;
         float groundZ = INVALID_HEIGHT;
@@ -19879,10 +19877,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
             airborne = groundZ <= INVALID_HEIGHT || pos.GetPositionZ() > groundZ + 0.5f;
         }
 
-        if (!airborne || !IsAlive())
+        // A living player with slow fall or flight keeps the client's own fall.
+        bool const clientFall = airborne && IsAlive() &&
+            (player->HasFeatherFallAura() || player->CanFly() || player->HasHoverAura());
+
+        if (!clientFall)
         {
             Movement::MoveSplineInit init(this);
-            // Drop a corpse to the ground instead of hanging at seat height.
+            // Fall to the ground instead of ending at the vehicle position.
             if (airborne && groundZ > INVALID_HEIGHT)
             {
                 pos.m_positionZ = groundZ;
