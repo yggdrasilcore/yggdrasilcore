@@ -392,7 +392,6 @@ public:
                         vehBase->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, trapped->GetGUID());
                     trapped->_ExitVehicle(&exitPos);
                     trapped->RemoveAurasDueToSpell(SPELL_IMPALED);
-                    trapped->RemoveAurasDueToSpell(SPELL_IMPALED_COVER);
                     trapped->GetMotionMaster()->Clear();
                     trapped->UpdatePosition(exitPos, true);
                     trapped->StopMovingOnCurrentPos();
@@ -426,7 +425,8 @@ public:
                 ObjectGuid petGUID = summonerUnit->GetPetGUID();
                 summonerUnit->SetPetGUID(ObjectGuid::Empty);
                 summonerUnit->CastSpell(me, SPELL_RIDE_VEHICLE, true);
-                summonerUnit->AddAura(SPELL_IMPALED_COVER, summonerUnit);
+                if (Aura* cover = summonerUnit->AddAura(SPELL_IMPALED_COVER, summonerUnit))
+                    cover->SetDuration(2500);
                 //summoner->ClearUnitState(UNIT_STATE_ONVEHICLE);
                 summonerUnit->SetPetGUID(petGUID);
                 summonerUnit->GetMotionMaster()->Clear();
@@ -476,11 +476,8 @@ public:
                 case 2:
                     if (TempSummon* summ = me->ToTempSummon())
                         if (Unit* trapped = summ->GetSummonerUnit())
-                        {
-                            trapped->RemoveAurasDueToSpell(SPELL_IMPALED_COVER);
                             if (trapped->IsOnVehicle(me))
                                 me->CastSpell(trapped, SPELL_IMPALED, true);
-                        }
                     break;
                 default:
                     break;
