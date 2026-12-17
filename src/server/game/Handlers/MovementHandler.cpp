@@ -442,9 +442,10 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
     SynchronizeMovement(movementInfo);
 
     mover->UpdatePosition(movementInfo.pos);
-    mover->m_movementInfo = movementInfo;
 
-    if (mover->m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
+    bool const hadTransport = movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+
+    if (movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
     {
         // if we boarded a transport, add us to it
         // (vehicle passengers keep base transport, anchored by vehicle)
@@ -487,6 +488,7 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
             if (!go || go->GetGoType() != GAMEOBJECT_TYPE_TRANSPORT)
             {
                 movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+                movementInfo.transport.Reset();
             }
         }
     }
@@ -545,6 +547,20 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
                 }
             }
         }
+    }
+
+    mover->m_movementInfo = movementInfo;
+
+    // The client claimed a transport that no longer exists; hand it the
+    // corrected state so it drops the attachment instead of hanging on it.
+    if (mover == _player && hadTransport && !movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
+    {
+        MovementInfo corrected = movementInfo;
+        corrected.guid = mover->GetGUID();
+        corrected.time = getMSTime();
+        WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
+        WriteMovementInfo(&hb, &corrected);
+        _player->GetSession()->SendPacket(&hb);
     }
 }
 
