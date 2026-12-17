@@ -19868,12 +19868,8 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
     {
-        // The transport exit spline ends at the vehicle position and vetoes all
-        // movement packets while it runs, which pulls a player who starts
-        // falling back up. The heartbeat above already cleared the client's
-        // attachment, so a living player released in the air from a vehicle
-        // that is dead or leaving the world is left to the client's fall
-        // (parachute and slow fall included) and gets no spline.
+        // No exit spline for a living player in the air from a dead/removed
+        // vehicle: it ends at the vehicle position and vetoes the client's fall.
         bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
         bool airborne = false;
         float groundZ = INVALID_HEIGHT;
@@ -19886,8 +19882,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         if (!airborne || !IsAlive())
         {
             Movement::MoveSplineInit init(this);
-            // A corpse leaving a flying vehicle drops to the ground instead of
-            // hanging at the seat's height.
+            // Drop a corpse to the ground instead of hanging at seat height.
             if (airborne && groundZ > INVALID_HEIGHT)
             {
                 pos.m_positionZ = groundZ;

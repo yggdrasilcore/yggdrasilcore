@@ -662,12 +662,7 @@ void Vehicle::RemovePassenger(Unit* unit, bool correctPhase)
     }
     else
     {
-        // Also on a vehicle that is no longer in world: leaving the stale
-        // transport data would keep the client attached to the removed vehicle
-        // and stop it from falling.
-        // Drop any base transport membership left over from boarding the
-        // vehicle while it was on one. Otherwise the transport keeps
-        // relocating the unit using its now-reset seat offset.
+        // Stale transport data keeps the client attached to the removed vehicle.
         if (Transport* oldTransport = unit->GetTransport())
         {
             oldTransport->RemovePassenger(unit);
