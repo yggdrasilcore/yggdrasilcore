@@ -41,6 +41,7 @@
 #include "TradeData.h"
 #include "Unit.h"
 #include "WorldSession.h"
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -2340,6 +2341,16 @@ public:
     }
     void HandleFall(MovementInfo const& movementInfo);
 
+    // Order counter of the last SMSG_FORCE_MOVE_ROOT/UNROOT sent to this player's
+    // client, used to match the client's ack instead of the movement flag (which
+    // ReadMovementInfo always strips from client packets).
+    void SetPendingRoot(uint32 counter) { _pendingRootCounter = counter; }
+    void SetPendingUnroot(uint32 counter) { _pendingUnrootCounter = counter; }
+    void ClearPendingRoot() { _pendingRootCounter.reset(); }
+    void ClearPendingUnroot() { _pendingUnrootCounter.reset(); }
+    [[nodiscard]] bool MatchesPendingRoot(uint32 counter) const { return _pendingRootCounter && *_pendingRootCounter == counter; }
+    [[nodiscard]] bool MatchesPendingUnroot(uint32 counter) const { return _pendingUnrootCounter && *_pendingUnrootCounter == counter; }
+
     [[nodiscard]] bool canFlyInZone(uint32 mapid, uint32 zone, SpellInfo const* bySpell);
 
     void SetClientControl(Unit* target, bool allowMove, bool packetOnly = false);
@@ -2967,6 +2978,9 @@ private:
 
     uint32 m_lastFallTime;
     float  m_lastFallZ;
+
+    std::optional<uint32> _pendingRootCounter;
+    std::optional<uint32> _pendingUnrootCounter;
 
     int32 m_MirrorTimer[MAX_TIMERS];
     uint8 m_MirrorTimerFlags;

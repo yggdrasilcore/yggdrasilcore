@@ -1668,6 +1668,8 @@ public:
     [[nodiscard]] bool IsFlying() const { return m_movementInfo.HasMovementFlag(MOVEMENTFLAG_FLYING | MOVEMENTFLAG_DISABLE_GRAVITY); }
     [[nodiscard]] bool IsFalling() const;
     [[nodiscard]] bool IsRooted() const { return m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT); }
+    void SetVehicleExitSpline(bool active) { _vehicleExitSpline = active; }
+    [[nodiscard]] bool IsVehicleExitSpline() const { return _vehicleExitSpline; }
 
     [[nodiscard]] float GetHoverHeight() const { return IsHovering() ? GetFloatValue(UNIT_FIELD_HOVERHEIGHT) : 0.0f; }
 
@@ -2078,6 +2080,8 @@ public:
 
     // Movement info
     Movement::MoveSpline* movespline;
+    // The vehicle exit spline is still running; the client may abort it by falling.
+    bool _vehicleExitSpline = false;
 
 protected:
     explicit Unit();
