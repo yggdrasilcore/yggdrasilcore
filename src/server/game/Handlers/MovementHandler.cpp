@@ -215,6 +215,12 @@ void WorldSession::HandleMoveWorldportAck()
 
     GetPlayer()->SendInitialPacketsAfterAddToMap();
 
+    if (!GetPlayer()->GetVehicle() && !GetPlayer()->IsInFlight() && GetPlayer()->IsVehicleExitSpline())
+    {
+        GetPlayer()->SetVehicleExitSpline(false);
+        GetPlayer()->DisableSpline();
+    }
+
     // flight fast teleport case
     if (GetPlayer()->IsInFlight())
     {
@@ -367,6 +373,22 @@ void WorldSession::HandleMoveTeleportAck(WorldPacket& recvData)
 
     plMover->GetMotionMaster()->ReinitializeMovement();
 
+    if (!plMover->GetVehicle() && !plMover->IsInFlight() && plMover->IsVehicleExitSpline())
+    {
+        plMover->SetVehicleExitSpline(false);
+        plMover->DisableSpline();
+
+        MovementInfo corrected = plMover->m_movementInfo;
+        corrected.guid = plMover->GetGUID();
+        corrected.time = getMSTime();
+        corrected.pos.Relocate(plMover->GetPosition());
+        corrected.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_SPLINE_ENABLED);
+        corrected.transport.Reset();
+        WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
+        WriteMovementInfo(&hb, &corrected);
+        plMover->GetSession()->SendPacket(&hb);
+    }
+
     // pussywizard: client forgets about losing control, resend it
     if (plMover->HasUnitState(UNIT_STATE_FLEEING | UNIT_STATE_CONFUSED) || plMover->IsCharmed()) // only in such cases SetClientControl(self, false) is sent
         plMover->SetClientControl(plMover, false, true);
@@ -442,9 +464,10 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
     SynchronizeMovement(movementInfo);
 
     mover->UpdatePosition(movementInfo.pos);
-    mover->m_movementInfo = movementInfo;
 
-    if (mover->m_movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
+    bool const hadTransport = movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+
+    if (movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
     {
         // if we boarded a transport, add us to it
         // (vehicle passengers keep base transport, anchored by vehicle)
@@ -487,6 +510,7 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
             if (!go || go->GetGoType() != GAMEOBJECT_TYPE_TRANSPORT)
             {
                 movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+                movementInfo.transport.Reset();
             }
         }
     }
@@ -545,6 +569,20 @@ void WorldSession::HandleMoverRelocation(MovementInfo& movementInfo, Unit* mover
                 }
             }
         }
+    }
+
+    mover->m_movementInfo = movementInfo;
+
+    // The client claimed a transport that no longer exists; hand it the
+    // corrected state so it drops the attachment instead of hanging on it.
+    if (mover == _player && hadTransport && !movementInfo.HasMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
+    {
+        MovementInfo corrected = movementInfo;
+        corrected.guid = mover->GetGUID();
+        corrected.time = getMSTime();
+        WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
+        WriteMovementInfo(&hb, &corrected);
+        _player->GetSession()->SendPacket(&hb);
     }
 }
 
@@ -624,8 +662,15 @@ bool WorldSession::VerifyMovementInfo(MovementInfo const& movementInfo, Player* 
     // Root acks are exempt: the client never echoes MOVEMENTFLAG_ROOT, and they are
     // matched against the pending order counters in HandleMoveRootAck instead.
     if (opcode != CMSG_FORCE_MOVE_UNROOT_ACK && opcode != CMSG_FORCE_MOVE_ROOT_ACK)
-        if ((mover->IsRooted() || mover->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED)) && (!movementInfo.HasMovementFlag(MOVEMENTFLAG_ROOT) || movementInfo.HasMovementFlag(MOVEMENTFLAG_MASK_MOVING)))
-            return false;
+        if ((mover->IsRooted() || mover->HasUnitState(UNIT_STATE_ROOT | UNIT_STATE_STUNNED)) && !mover->GetVehicle())
+        {
+            // A vertical fall cannot move the unit horizontally, so let it through.
+            uint32 const forbiddenMoving = MOVEMENTFLAG_MASK_MOVING & ~(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
+            bool const falling = movementInfo.HasMovementFlag(MOVEMENTFLAG_FALLING | MOVEMENTFLAG_FALLING_FAR);
+            if (!falling || movementInfo.HasMovementFlag(forbiddenMoving) ||
+                movementInfo.pos.GetExactDist2d(&mover->m_movementInfo.pos) > 0.5f)
+                return false;
+        }
 
     return true;
 }
@@ -1052,6 +1097,9 @@ void WorldSession::HandleMoveRootAck(WorldPacket& recvData)
     Unit* mover = _player->m_mover;
 
     if (mover->GetGUID() != guid)
+        return;
+
+    if (_player->IsBeingTeleported())
         return;
 
     // The client echoes the order counter of the force root/unroot it answers, and
