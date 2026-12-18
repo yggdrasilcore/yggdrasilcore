@@ -19869,9 +19869,11 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     if (!vehicleInfo || vehicleInfo->m_ID != 341)
     {
         bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
+        bool const parachuteOnExit = player && vehicleBase->IsFlying() && !vehicleBase->GetInstanceId() &&
+            vehicleBase->GetEntry() != 30275 && !(player->GetDelayedOperations() & DELAYED_VEHICLE_TELEPORT);
         bool airborne = false;
         float groundZ = INVALID_HEIGHT;
-        if (player && vehicleGone && !player->GetTransport())
+        if (player && (vehicleGone || parachuteOnExit) && !player->GetTransport())
         {
             groundZ = GetMapHeight(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), true, MAX_FALL_DISTANCE);
             airborne = groundZ <= INVALID_HEIGHT || pos.GetPositionZ() > groundZ + 0.5f;
@@ -19879,7 +19881,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 
         // A living player with slow fall or flight keeps the client's own fall.
         bool const clientFall = airborne && IsAlive() &&
-            (player->HasFeatherFallAura() || player->CanFly() || player->HasHoverAura());
+            (player->HasFeatherFallAura() || parachuteOnExit || player->CanFly() || player->HasHoverAura());
 
         if (clientFall)
         {
