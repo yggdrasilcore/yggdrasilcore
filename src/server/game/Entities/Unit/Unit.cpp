@@ -19854,6 +19854,15 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 
     bool const teleportingOut = player && player->IsSuppressVehicleExitMovement();
 
+    // A DisableGravity vehicle leaves the flag on the passenger; without
+    // clearing it the client levitates and never falls.
+    if (player && !player->HasFlyAura() && !player->HasIncreaseMountedFlightSpeedAura() && !player->HasHoverAura())
+    {
+        if (player->IsLevitating())
+            player->SetDisableGravity(false);
+        player->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY | MOVEMENTFLAG_FLYING);
+    }
+
     // The exiting player's own client keeps its vehicle attachment unless it is
     // handed its post-exit movement state; the exit spline alone does not clear it.
     if (!teleportingOut && player && player->GetSession())
