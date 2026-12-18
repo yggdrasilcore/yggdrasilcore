@@ -215,6 +215,12 @@ void WorldSession::HandleMoveWorldportAck()
 
     GetPlayer()->SendInitialPacketsAfterAddToMap();
 
+    if (!GetPlayer()->GetVehicle() && !GetPlayer()->IsInFlight() && GetPlayer()->IsVehicleExitSpline())
+    {
+        GetPlayer()->SetVehicleExitSpline(false);
+        GetPlayer()->DisableSpline();
+    }
+
     // flight fast teleport case
     if (GetPlayer()->IsInFlight())
     {
@@ -366,6 +372,22 @@ void WorldSession::HandleMoveTeleportAck(WorldPacket& recvData)
     GetPlayer()->ProcessDelayedOperations();
 
     plMover->GetMotionMaster()->ReinitializeMovement();
+
+    if (!plMover->GetVehicle() && !plMover->IsInFlight() && plMover->IsVehicleExitSpline())
+    {
+        plMover->SetVehicleExitSpline(false);
+        plMover->DisableSpline();
+
+        MovementInfo corrected = plMover->m_movementInfo;
+        corrected.guid = plMover->GetGUID();
+        corrected.time = getMSTime();
+        corrected.pos.Relocate(plMover->GetPosition());
+        corrected.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_SPLINE_ENABLED);
+        corrected.transport.Reset();
+        WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
+        WriteMovementInfo(&hb, &corrected);
+        plMover->GetSession()->SendPacket(&hb);
+    }
 
     // pussywizard: client forgets about losing control, resend it
     if (plMover->HasUnitState(UNIT_STATE_FLEEING | UNIT_STATE_CONFUSED) || plMover->IsCharmed()) // only in such cases SetClientControl(self, false) is sent
@@ -1075,6 +1097,9 @@ void WorldSession::HandleMoveRootAck(WorldPacket& recvData)
     Unit* mover = _player->m_mover;
 
     if (mover->GetGUID() != guid)
+        return;
+
+    if (_player->IsBeingTeleported())
         return;
 
     // The client echoes the order counter of the force root/unroot it answers, and

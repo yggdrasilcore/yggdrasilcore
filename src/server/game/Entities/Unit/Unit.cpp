@@ -19852,9 +19852,11 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         SendMessageToSet(&data, false);
     }
 
+    bool const teleportingOut = player && player->IsSuppressVehicleExitMovement();
+
     // The exiting player's own client keeps its vehicle attachment unless it is
     // handed its post-exit movement state; the exit spline alone does not clear it.
-    if (player && player->GetSession())
+    if (!teleportingOut && player && player->GetSession())
     {
         MovementInfo anchor = player->m_movementInfo;
         anchor.guid = player->GetGUID();
@@ -19866,7 +19868,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 
     // xinef: hack for flameleviathan seat vehicle
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
-    if (!vehicleInfo || vehicleInfo->m_ID != 341)
+    if (!teleportingOut && (!vehicleInfo || vehicleInfo->m_ID != 341))
     {
         bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
         bool const parachuteOnExit = player && vehicleBase->IsFlying() && !vehicleBase->GetInstanceId() &&
@@ -19907,7 +19909,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
                 SetVehicleExitSpline(true);
         }
     }
-    else
+    else if (!teleportingOut)
     {
         float o = pos.GetAngle(this);
         Movement::MoveSplineInit init(this);
