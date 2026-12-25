@@ -316,7 +316,7 @@ bool AssistDelayEvent::Execute(uint64 /*e_time*/, uint32 /*p_time*/)
                     // When nearby mobs aggro from another mob's initial call for assistance
                     // they inherit the leash queue from the originally engaged NPC (chain leashing).
                     // Attacking one keeps the rest from evading.
-                    if (assistant->GetVictim())
+                    if (assistant->IsEngaged())
                         assistant->SetLeashStatePtr(m_owner->GetLeashStatePtr());
                 }
             }
@@ -2639,20 +2639,16 @@ void Creature::CallAssistance(Unit* target /*= nullptr*/)
 
 void Creature::CallForHelp(float radius, Unit* target /*= nullptr*/)
 {
-    if (radius <= 0.0f || IsPet() || IsCharmed())
-    {
+    if (radius <= 0.0f || !IsEngaged() || !IsAlive() || IsPet() || IsCharmed())
         return;
-    }
 
     if (!target)
-    {
-        target = GetVictim();
-    }
+        target = GetThreatMgr().GetCurrentVictim();
+    if (!target)
+        target = GetThreatMgr().GetAnyTarget();
 
     if (!target)
-    {
         return;
-    }
 
     if (m_alreadyCallForHelp) // avoid recursive call for help for any reason
         return;
