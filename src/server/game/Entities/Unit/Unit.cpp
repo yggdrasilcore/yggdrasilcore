@@ -10522,7 +10522,7 @@ void Unit::EngageWithTarget(Unit* who)
     if (!who)
         return;
     if (CanHaveThreatList())
-        m_threatManager.AddThreat(who, 0.0f, nullptr, true, true);
+        GetThreatMgr().AddThreat(who, 0.0f);
     else
         SetInCombatWith(who);
 }
