@@ -132,7 +132,7 @@ void ChaseMovementGenerator<T>::SetOffsetAndAngle(std::optional<ChaseRange> dist
 template<class T>
 void ChaseMovementGenerator<T>::SetNewTarget(Unit* target)
 {
-    SetTarget(target);
+    i_target.link(target, this);
     _lastTargetPosition.reset();
 }
 
