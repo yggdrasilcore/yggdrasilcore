@@ -874,6 +874,7 @@ public:
     [[nodiscard]] Unit* getAttackerForHelper() const;                 // If someone wants to help, who to give them
 
     bool Attack(Unit* victim, bool meleeAttack);
+    void EngageWithTarget(Unit* who);
 
     void CastStop(uint32 except_spellid = 0, bool withInstant = true);
     bool AttackStop();
