@@ -161,7 +161,7 @@ class spell_dred_raptor_call : public SpellScript
         if (raptors.empty())
             return;
 
-        Creature* raptor = Acore::Containers::SelectRandomContainerElement(raptors);
+        Creature* raptor = Ycore::Containers::SelectRandomContainerElement(raptors);
         if (!raptor)
             return;
 
