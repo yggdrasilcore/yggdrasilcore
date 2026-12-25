@@ -642,39 +642,34 @@ void Vehicle::RemovePassenger(Unit* unit, bool correctPhase)
     if (_me->IsCreature() && unit->IsPlayer() && seat->second.SeatInfo->m_flags & VEHICLE_SEAT_FLAG_CAN_CONTROL)
         _me->RemoveCharmedBy(unit);
 
-    if (_me->IsInWorld())
+    if (_me->IsInWorld() && _me->GetTransport())
     {
-        if (!_me->GetTransport())
+        unit->m_movementInfo.transport = _me->m_movementInfo.transport;
+        // Rejoin base transport as direct passenger.
+        if (Transport* baseTransport = _me->GetTransport())
         {
-            // Drop any base transport membership left over from boarding the
-            // vehicle while it was on one. Otherwise the transport keeps
-            // relocating the unit using its now-reset seat offset.
             if (Transport* oldTransport = unit->GetTransport())
             {
-                oldTransport->RemovePassenger(unit);
-                unit->SetTransport(nullptr);
-            }
-            unit->RemoveUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
-            unit->m_movementInfo.transport.Reset();
-        }
-        else
-        {
-            unit->m_movementInfo.transport = _me->m_movementInfo.transport;
-            // Rejoin base transport as direct passenger.
-            if (Transport* baseTransport = _me->GetTransport())
-            {
-                if (Transport* oldTransport = unit->GetTransport())
+                if (oldTransport != baseTransport)
                 {
-                    if (oldTransport != baseTransport)
-                    {
-                        oldTransport->RemovePassenger(unit);
-                        unit->SetTransport(nullptr);
-                    }
+                    oldTransport->RemovePassenger(unit);
+                    unit->SetTransport(nullptr);
                 }
-                unit->SetTransport(baseTransport);
-                baseTransport->AddPassenger(unit);
             }
+            unit->SetTransport(baseTransport);
+            baseTransport->AddPassenger(unit);
         }
+    }
+    else
+    {
+        // Stale transport data keeps the client attached to the removed vehicle.
+        if (Transport* oldTransport = unit->GetTransport())
+        {
+            oldTransport->RemovePassenger(unit);
+            unit->SetTransport(nullptr);
+        }
+        unit->RemoveUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+        unit->m_movementInfo.transport.Reset();
     }
 
     // only for flyable vehicles

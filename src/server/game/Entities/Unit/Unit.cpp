@@ -19862,9 +19862,19 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         SendMessageToSet(&data, false);
     }
 
+    bool const teleportingOut = player && player->IsSuppressVehicleExitMovement();
+
+    // A DisableGravity vehicle leaves the flag on the passenger; without
+    // clearing it the client levitates and never falls.
+    if (player && !player->HasFlyAura() && !player->HasIncreaseMountedFlightSpeedAura() && !player->HasHoverAura())
+    {
+        player->SetDisableGravity(false);
+        player->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY | MOVEMENTFLAG_FLYING);
+    }
+
     // The exiting player's own client keeps its vehicle attachment unless it is
     // handed its post-exit movement state; the exit spline alone does not clear it.
-    if (player && player->GetSession())
+    if (!teleportingOut && player && player->GetSession())
     {
         MovementInfo anchor = player->m_movementInfo;
         anchor.guid = player->GetGUID();
@@ -19876,17 +19886,48 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 
     // xinef: hack for flameleviathan seat vehicle
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
-    if (!vehicleInfo || vehicleInfo->m_ID != 341)
+    if (!teleportingOut && (!vehicleInfo || vehicleInfo->m_ID != 341))
     {
-        Movement::MoveSplineInit init(this);
-        init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
-        init.SetFacing(vehicleBase->GetOrientation());
-        init.SetTransportExit();
-        init.Launch();
-        if (player)
-            SetVehicleExitSpline(true);
+        bool const vehicleGone = !vehicleBase->IsAlive() || !vehicleBase->IsInWorld() || vehicleBase->IsDuringRemoveFromWorld();
+        bool const parachuteOnExit = player && vehicleBase->IsFlying() && !vehicleBase->GetInstanceId() &&
+            vehicleBase->GetEntry() != 30275 && !(player->GetDelayedOperations() & DELAYED_VEHICLE_TELEPORT);
+        bool airborne = false;
+        float groundZ = INVALID_HEIGHT;
+        if (player && (vehicleGone || parachuteOnExit) && !player->GetTransport())
+        {
+            groundZ = GetMapHeight(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), true, MAX_FALL_DISTANCE);
+            airborne = groundZ <= INVALID_HEIGHT || pos.GetPositionZ() > groundZ + 0.5f;
+        }
+
+        // A living player with slow fall or flight keeps the client's own fall.
+        bool const clientFall = airborne && IsAlive() &&
+            (player->HasFeatherFallAura() || parachuteOnExit || player->CanFly() || player->HasHoverAura());
+
+        if (clientFall)
+        {
+            // Slow fall keeps the client's physics, but it still has to enter the
+            // fall: hand it a velocity it must react to.
+            if (airborne && IsAlive() && !player->CanFly() && !player->HasHoverAura())
+                player->KnockbackFrom(player->GetPositionX(), player->GetPositionY(), 0.5f, 0.5f);
+        }
+        else
+        {
+            Movement::MoveSplineInit init(this);
+            // Fall to the ground instead of ending at the vehicle position.
+            if (airborne && groundZ > INVALID_HEIGHT)
+            {
+                pos.m_positionZ = groundZ;
+                init.SetFall();
+            }
+            init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
+            init.SetFacing(vehicleBase->GetOrientation());
+            init.SetTransportExit();
+            init.Launch();
+            if (player)
+                SetVehicleExitSpline(true);
+        }
     }
-    else
+    else if (!teleportingOut)
     {
         float o = pos.GetAngle(this);
         Movement::MoveSplineInit init(this);
