@@ -251,6 +251,7 @@ private:
 
     SMARTAI_TEMPLATE mTemplate;
     void InstallEvents();
+    SmartAIEventList const& GetEvents() const { return mEvents; }
 
     void RemoveStoredEvent (uint32 id)
     {
