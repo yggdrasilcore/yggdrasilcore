@@ -68,27 +68,7 @@ enum HunterSpells
     SPELL_LOCK_AND_LOAD_TRIGGER                     = 56453,
     SPELL_LOCK_AND_LOAD_MARKER                      = 67544,
     SPELL_HUNTER_PET_LEGGINGS_OF_BEAST_MASTERY      = 38297, // Leggings of Beast Mastery
-<<<<<<< HEAD
-=======
-
-    // Proc system spells
-    SPELL_HUNTER_THRILL_OF_THE_HUNT_MANA            = 34720,
-    SPELL_HUNTER_REPLENISHMENT                      = 57669,
-    SPELL_HUNTER_GLYPH_OF_MEND_PET_HAPPINESS        = 57894,
-    SPELL_HUNTER_KILL_COMMAND_HUNTER                = 34027,
-    SPELL_HUNTER_RAPID_RECUPERATION_MANA_R1         = 56654,
-    SPELL_HUNTER_RAPID_RECUPERATION_MANA_R2         = 58882,
-    SPELL_HUNTER_PIERCING_SHOTS                     = 63468,
-    SPELL_HUNTER_T9_4P_GREATNESS                    = 68130,
     SPELL_HUNTER_COBRA_STRIKES_TRIGGERED            = 53257
-};
-
-enum HunterSpellIcons
-{
-    HUNTER_ICON_THRILL_OF_THE_HUNT                  = 2236,
-    HUNTER_ICON_HUNTING_PARTY                       = 3406,
-    HUNTER_ICON_RAPID_RECUPERATION                  = 3560
->>>>>>> 396c35be2 (fix(Core/Spells): Fix Cobra Strikes stack consumption (#24906))
 };
 
 class spell_hun_check_pet_los : public SpellScript
