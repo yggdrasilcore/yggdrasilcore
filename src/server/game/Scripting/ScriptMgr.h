@@ -647,6 +647,7 @@ public: /* BGScript */
 public: /* BattlefieldScript */
     void OnBattlefieldStart(Battlefield* bf);
     void OnBattlefieldEnd(Battlefield* bf, bool endByTimer);
+    void OnBattlefieldPlayerJoinWar(Battlefield* bf, Player* player);
 
 public: /* Arena Team Script */
     void OnGetSlotByType(const uint32 type, uint8& slot);
