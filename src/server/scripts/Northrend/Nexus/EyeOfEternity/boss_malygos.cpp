@@ -16,6 +16,7 @@
  */
 
 #include "CombatAI.h"
+#include "Containers.h"
 #include "CreatureScript.h"
 #include "GameObjectScript.h"
 #include "MoveSplineInit.h"
@@ -73,7 +74,7 @@ enum MalygosSpells
     SPELL_ARCANE_OVERLOAD_SIZE          = 56435,
     SPELL_ARCANE_OVERLOAD_PROTECTION    = 56438,
 
-    SPELL_SURGE_OF_POWER                = 56505, // no heroic version?
+    SPELL_SURGE_OF_POWER                = 56505,
     SPELL_SURGE_OF_POWER_DMG            = 56548,
 
     SPELL_DESTROY_PLATFORM_EFFECT       = 59099,
@@ -82,6 +83,10 @@ enum MalygosSpells
     SPELL_ARCANE_PULSE                  = 57432,
     SPELL_PH3_SURGE_OF_POWER_N          = 57407,
     SPELL_PH3_SURGE_OF_POWER_H          = 60936,
+    SPELL_PH3_SURGE_OF_POWER_25         = 60936,
+    SPELL_SURGE_OF_POWER_WARN_SELECTOR_25 = 60939,
+
+    SPELL_RIDE_RED_DRAGON_BUDDY         = 56071,
 
     SPELL_STATIC_FIELD_MAIN             = 57430,
     SPELL_STATIC_FIELD_SUMMON           = 57431,
@@ -174,6 +179,12 @@ enum Texts
     SAY_ALEXSTRASZA_FOUR  = 3,
 };
 
+enum MalygosData
+{
+    DATA_FIRST_SURGE_TARGET_GUID = 14,
+    NUM_MAX_SURGE_TARGETS        = 3,
+};
+
 enum Phases
 {
     PHASE_NONE = 0,
@@ -219,6 +230,7 @@ public:
         uint32 timer1, timer2;
         uint8 IntroCounter;
         bool bLockHealthCheck;
+        ObjectGuid _surgeTargetGUID[NUM_MAX_SURGE_TARGETS];
 
         void InitializeAI() override
         {
@@ -236,6 +248,8 @@ public:
             timer2 = INTRO_MOVEMENT_INTERVAL;
             IntroCounter = 0;
             bLockHealthCheck = false;
+            for (uint8 i = 0; i < NUM_MAX_SURGE_TARGETS; ++i)
+                _surgeTargetGUID[i].Clear();
 
             me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
             me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_PACIFIED);
@@ -246,6 +260,19 @@ public:
                 pInstance->SetData(DATA_ENCOUNTER_STATUS, NOT_STARTED);
                 pInstance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_YOU_DONT_HAVE_AN_ENTERNITY_EVENT);
             }
+        }
+
+        void SetGUID(ObjectGuid const& guid, int32 id) override
+        {
+            if (id >= DATA_FIRST_SURGE_TARGET_GUID && id < DATA_FIRST_SURGE_TARGET_GUID + NUM_MAX_SURGE_TARGETS)
+                _surgeTargetGUID[id - DATA_FIRST_SURGE_TARGET_GUID] = guid;
+        }
+
+        ObjectGuid GetGUID(int32 id) const override
+        {
+            if (id >= DATA_FIRST_SURGE_TARGET_GUID && id < DATA_FIRST_SURGE_TARGET_GUID + NUM_MAX_SURGE_TARGETS)
+                return _surgeTargetGUID[id - DATA_FIRST_SURGE_TARGET_GUID];
+            return ObjectGuid::Empty;
         }
 
         void MovementInform(uint32 type, uint32 id) override
@@ -755,9 +782,36 @@ public:
                     events.Repeat(12s);
                     break;
                 case EVENT_SPELL_PH3_SURGE_OF_POWER:
-                    me->CastSpell((Unit*)nullptr, SPELL_PH3_SURGE_OF_POWER, false);
+                {
+                    if (Is25ManRaid())
+                    {
+                        for (uint8 i = 0; i < NUM_MAX_SURGE_TARGETS; ++i)
+                            _surgeTargetGUID[i].Clear();
+                        me->CastSpell((Unit*)nullptr, SPELL_SURGE_OF_POWER_WARN_SELECTOR_25, true);
+                        me->m_Events.AddEventAtOffset([this]
+                        {
+                            me->CastSpell((Unit*)nullptr, SPELL_PH3_SURGE_OF_POWER_25, true);
+                        }, 3s);
+                    }
+                    else
+                    {
+                        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, false, true, SPELL_RIDE_RED_DRAGON_BUDDY))
+                        {
+                            if (Vehicle* vehicle = target->GetVehicleKit())
+                                if (Unit* passenger = vehicle->GetPassenger(0))
+                                    if (Player* player = passenger->ToPlayer())
+                                        Talk(EMOTE_SURGE_OF_POWER_WARNING_P3, player);
+                            ObjectGuid targetGuid = target->GetGUID();
+                            me->m_Events.AddEventAtOffset([this, targetGuid]
+                            {
+                                if (Unit* delayedTarget = ObjectAccessor::GetUnit(*me, targetGuid))
+                                    me->CastSpell(delayedTarget, SPELL_PH3_SURGE_OF_POWER, true);
+                            }, 3s);
+                        }
+                    }
                     events.Repeat(7s);
                     break;
+                }
             }
 
             DoMeleeAttackIfReady();
@@ -1480,48 +1534,116 @@ public:
     }
 };
 
+// 57407 - Surge of Power (Phase 3 - 10-man)
 class spell_eoe_ph3_surge_of_power : public SpellScript
 {
     PrepareSpellScript(spell_eoe_ph3_surge_of_power);
 
-    ObjectGuid DrakeGUID[3];
-
-    bool Load() override
-    {
-        if (Unit* caster = GetCaster())
-            if (Creature* c = caster->ToCreature())
-            {
-                uint8 i = 0;
-                std::list<Unit*> drakes;
-                c->AI()->SelectTargetList(drakes, (c->GetMap()->GetSpawnMode() == 0 ? 1 : 3), SelectTargetMethod::Random, 0, 0.0f, false, true, 57403 /*only drakes have this aura*/);
-                for (std::list<Unit*>::iterator itr = drakes.begin(); itr != drakes.end() && i < 3; ++itr)
-                {
-                    DrakeGUID[i++] = (*itr)->GetGUID();
-                    if (Vehicle* v = (*itr)->GetVehicleKit())
-                        if (Unit* p = v->GetPassenger(0))
-                            if (Player* plr = p->ToPlayer())
-                                c->AI()->Talk(EMOTE_SURGE_OF_POWER_WARNING_P3, plr);
-                }
-            }
-
-        return true;
-    }
-
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        if (Unit* caster = GetCaster())
+        // Target selection and warning are handled in boss AI.
+        // Here we just restrict area targets to the explicit cast target.
+        if (Unit* explTarget = GetExplTargetUnit())
         {
             targets.clear();
-            for (uint8 i = 0; i < 3; ++i)
-                if (DrakeGUID[i])
-                    if (Unit* u = ObjectAccessor::GetUnit(*caster, DrakeGUID[i]))
-                        targets.push_back(u);
+            targets.push_back(explTarget);
         }
     }
 
     void Register() override
     {
         OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_eoe_ph3_surge_of_power::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+    }
+};
+
+// 60939 - Surge of Power (Warning Selector - 25-man)
+class spell_malygos_surge_of_power_warning_selector_25 : public SpellScript
+{
+    PrepareSpellScript(spell_malygos_surge_of_power_warning_selector_25);
+
+    bool Load() override
+    {
+        return GetCaster()->IsCreature();
+    }
+
+    bool Validate(SpellInfo const* /*spell*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PH3_SURGE_OF_POWER_25 });
+    }
+
+    void SendThreeTargets(std::list<WorldObject*>& targets)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+
+        // Keep only creatures with vehicle kits (drakes)
+        targets.remove_if([](WorldObject* target)
+        {
+            Creature* creature = target->ToCreature();
+            return !creature || !creature->GetVehicleKit();
+        });
+
+        if (targets.empty())
+            return;
+
+        Ycore::Containers::RandomResize(targets, NUM_MAX_SURGE_TARGETS);
+
+        uint8 guidDataSlot = DATA_FIRST_SURGE_TARGET_GUID;
+        for (WorldObject* obj : targets)
+        {
+            Creature* target = obj->ToCreature();
+            caster->AI()->SetGUID(target->GetGUID(), guidDataSlot++);
+
+            if (Vehicle* vehicle = target->GetVehicleKit())
+                if (Unit* passenger = vehicle->GetPassenger(0))
+                    if (Player* player = passenger->ToPlayer())
+                        caster->AI()->Talk(EMOTE_SURGE_OF_POWER_WARNING_P3, player);
+        }
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_malygos_surge_of_power_warning_selector_25::SendThreeTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+    }
+};
+
+// 60936 - Surge of Power (Phase 3 - 25-man)
+class spell_malygos_surge_of_power_25 : public SpellScript
+{
+    PrepareSpellScript(spell_malygos_surge_of_power_25);
+
+    bool Load() override
+    {
+        return GetCaster()->IsCreature();
+    }
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+
+        for (auto itr = targets.begin(); itr != targets.end();)
+        {
+            bool found = false;
+
+            for (uint8 i = DATA_FIRST_SURGE_TARGET_GUID;
+                i < DATA_FIRST_SURGE_TARGET_GUID + NUM_MAX_SURGE_TARGETS; ++i)
+            {
+                if ((*itr)->GetGUID() == caster->AI()->GetGUID(i))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found)
+                targets.erase(itr++);
+            else
+                ++itr;
+        }
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_malygos_surge_of_power_25::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
     }
 };
 
@@ -1538,4 +1660,6 @@ void AddSC_boss_malygos()
     new npc_eoe_wyrmrest_skytalon();
 
     RegisterSpellScript(spell_eoe_ph3_surge_of_power);
+    RegisterSpellScript(spell_malygos_surge_of_power_warning_selector_25);
+    RegisterSpellScript(spell_malygos_surge_of_power_25);
 }
