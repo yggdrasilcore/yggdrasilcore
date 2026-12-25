@@ -10517,6 +10517,16 @@ bool Unit::Attack(Unit* victim, bool meleeAttack)
     return true;
 }
 
+void Unit::EngageWithTarget(Unit* who)
+{
+    if (!who)
+        return;
+    if (CanHaveThreatList())
+        m_threatManager.AddThreat(who, 0.0f, nullptr, true, true);
+    else
+        SetInCombatWith(who);
+}
+
 /**
  * @brief Force the unit to stop attacking. This will clear UNIT_STATE_MELEE_ATTACKING,
  * Interrupt current spell, AI assistance, and call SendMeleeAttackStop() to the client
