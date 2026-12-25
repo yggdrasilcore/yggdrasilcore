@@ -243,7 +243,7 @@ public:
 
             if (pInstance)
             {
-                pInstance->SetData(DATA_ENCOUNTER_STATUS, NOT_STARTED);
+                pInstance->SetBossState(DATA_MALYGOS, NOT_STARTED);
                 pInstance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_YOU_DONT_HAVE_AN_ENTERNITY_EVENT);
             }
         }
@@ -333,7 +333,7 @@ public:
 
             events.RescheduleEvent(EVENT_INTRO_MOVE_CENTER, 0ms, 1);
             if (pInstance)
-                pInstance->SetData(DATA_ENCOUNTER_STATUS, IN_PROGRESS);
+                pInstance->SetBossState(DATA_MALYGOS, IN_PROGRESS);
         }
 
         void AttackStart(Unit* victim) override
@@ -707,22 +707,16 @@ public:
 
                         me->GetThreatMgr().ClearAllThreat(); // players on vehicle are unattackable -> leads to EnterEvadeMode() because target is not acceptable!
 
-                        // mount players:
-                        me->GetMap()->DoForAllPlayers([&](Player* pPlayer)
+                        me->GetMap()->DoForAllPlayers([&](Player* player)
                         {
-                                    sScriptMgr->AnticheatSetUnderACKmount(pPlayer);
-
-                                    if (!pPlayer->IsAlive() || pPlayer->IsGameMaster())
-                                        return;
-
-                                    if (Creature* c = me->SummonCreature(NPC_WYRMREST_SKYTALON, pPlayer->GetPositionX(), pPlayer->GetPositionY(), pPlayer->GetPositionZ() - 20.0f, 0.0f, TEMPSUMMON_MANUAL_DESPAWN, 0))
-                                    {
-                                        c->SetFaction(pPlayer->GetFaction());
-                                        //pPlayer->CastCustomSpell(60683, SPELLVALUE_BASE_POINT0, 1, c, true);
-                                        c->m_Events.AddEventAtOffset(new EoEDrakeEnterVehicleEvent(*c, pPlayer->GetGUID()), 500ms);
-                                        AttackStart(c);
-                                    }
+                            if (player->IsAlive() && !player->IsGameMaster())
+                            {
+                                sScriptMgr->AnticheatSetUnderACKmount(player);
+                                player->CastSpell(player, SPELL_SUMMON_RED_DRAGON_BUDDY, true);
+                            }
                         });
+
+                        DoZoneInCombat();
 
                         events.RescheduleEvent(EVENT_SAY_PHASE_3_INTRO, 3s, 1);
                     }
@@ -769,7 +763,7 @@ public:
             if (pInstance)
             {
                 pInstance->DoUpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_KILL_CREATURE, NPC_MALYGOS, 1);
-                pInstance->SetData(DATA_ENCOUNTER_STATUS, DONE);
+                pInstance->SetBossState(DATA_MALYGOS, DONE);
             }
         }
 
