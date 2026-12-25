@@ -90,6 +90,16 @@ enum ForcedMovement
     FORCED_MOVEMENT_MAX
 };
 
+enum class AnimTier : uint8
+{
+    Ground      = 0,
+    Swim        = 1,
+    Hover       = 2,
+    Fly         = 3,
+    Submerged   = 4,
+    Max
+};
+
 struct ChaseRange
 {
     ChaseRange(float range);
