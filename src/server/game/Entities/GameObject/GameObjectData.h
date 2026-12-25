@@ -678,7 +678,7 @@ struct GameObjectLocale
     std::vector<std::string> CastBarCaption;
 };
 
-struct AC_GAME_API QuaternionData
+struct QuaternionData
 {
     float x;
     float y;
