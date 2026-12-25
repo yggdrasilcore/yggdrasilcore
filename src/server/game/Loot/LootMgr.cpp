@@ -423,7 +423,6 @@ bool LootItem::AllowedForPlayer(Player const* player, ObjectGuid source) const
     if (sDisableMgr->IsDisabledFor(DISABLE_TYPE_LOOT, itemid, nullptr))
         return false;
 
-    // DB conditions check
     if (!sConditionMgr->IsObjectMeetToConditions(const_cast<Player*>(player), conditions))
         return false;
 
@@ -442,26 +441,8 @@ bool LootItem::AllowedForPlayer(Player const* player, ObjectGuid source) const
         return false;
 
     // check quest requirements
-    if (!pProto->HasFlagCu(ITEM_FLAGS_CU_IGNORE_QUEST_STATUS))
-    {
-        if (needs_quest && !player->HasQuestForItem(itemid))
-            return false;
-
-        // Hide quest starter items when quest is already started/rewarded,
-        // when unique count is already reached, or when prerequisite is missing.
-        if (pProto->StartQuest)
-        {
-            uint32 prevQuestId = 0;
-            if (Quest const* startQuest = sObjectMgr->GetQuestTemplate(pProto->StartQuest))
-                prevQuestId = startQuest->GetPrevQuestId();
-
-            if (player->GetQuestStatus(pProto->StartQuest) != QUEST_STATUS_NONE ||
-                player->GetQuestRewardStatus(pProto->StartQuest) ||
-                (pProto->MaxCount && player->HasItemCount(itemid, pProto->MaxCount, true)) ||
-                (prevQuestId && !player->GetQuestRewardStatus(prevQuestId)))
-                return false;
-        }
-    }
+    if (needs_quest && !pProto->HasFlagCu(ITEM_FLAGS_CU_IGNORE_QUEST_STATUS) && !player->HasQuestForItem(itemid))
+        return false;
 
     if (!sScriptMgr->OnAllowedForPlayerLootCheck(player, source))
         return false;
@@ -715,11 +696,7 @@ QuestItemList* Loot::FillQuestLoot(Player* player)
         {
             item.AddAllowedLooter(player);
 
-            if (item.freeforall)
-            {
-                ++unlootedCount;
-            }
-            else if (!item.is_counted)
+            if (!item.is_counted)
             {
                 ++unlootedCount;
                 item.is_counted = true;
