@@ -576,7 +576,7 @@ Player* ScriptedAI::SelectTargetFromPlayerList(float maxdist, uint32 excludeAura
         Player* listed = ObjectAccessor::FindPlayer(playerGuid);
         if (!listed || !listed->IsInWorld() || listed->GetMap() != targetMap)
             continue;
-        if (!me->IsWithinDistInMap(listed, maxdist, true, false) || !listed->IsAlive() || listed->IsGameMaster())
+        if (!me->IsWithinDistInMap(listed, maxdist, true, false, false) || !listed->IsAlive() || listed->IsGameMaster())
             continue;
         if (excludeAura && listed->HasAura(excludeAura))
             continue;

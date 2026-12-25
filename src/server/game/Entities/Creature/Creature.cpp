@@ -896,7 +896,7 @@ void Creature::Update(uint32 diff)
             }
 
             Unit* owner = GetCharmerOrOwner();
-            if (HasAuraType(SPELL_AURA_MOD_CHARM) && owner && GetAreaId() != owner->GetAreaId() && !IsWithinDistInMap(owner, GetMap()->GetVisibilityRange(), true, false))
+            if (HasAuraType(SPELL_AURA_MOD_CHARM) && owner && GetAreaId() != owner->GetAreaId() && !IsWithinDistInMap(owner, GetMap()->GetVisibilityRange(), true, false, false))
             {
                 RemoveCharmAuras();
                 if (Creature* creature = ToCreature())
@@ -2107,7 +2107,7 @@ bool Creature::CanStartAttack(Unit const* who) const
     if (!_IsTargetAcceptable(who))
         return false;
 
-    if (IsNeutralToAll() || !IsWithinDistInMap(who, GetAggroRange(who) + m_CombatDistance, true, false)) // pussywizard: +m_combatDistance for turrets and similar
+    if (IsNeutralToAll() || !IsWithinDistInMap(who, GetAggroRange(who) + m_CombatDistance, true, false, false)) // pussywizard: +m_combatDistance for turrets and similar
         return false;
 
     if (!CanCreatureAttack(who))

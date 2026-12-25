@@ -227,11 +227,11 @@ bool npc_escortAI::IsPlayerOrGroupInRange()
                 Player* member = ObjectAccessor::FindPlayer(guid);
                 if (!member || !member->IsInWorld())
                     continue;
-                if (me->IsWithinDistInMap(member, GetMaxPlayerDistance(), true, false))
+                if (me->IsWithinDistInMap(member, GetMaxPlayerDistance(), true, false, false))
                     return true;
             }
         }
-        else if (me->IsWithinDistInMap(player, GetMaxPlayerDistance(), true, false))
+        else if (me->IsWithinDistInMap(player, GetMaxPlayerDistance(), true, false, false))
             return true;
     }
 
