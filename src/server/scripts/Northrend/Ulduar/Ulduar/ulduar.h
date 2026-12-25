@@ -58,13 +58,7 @@ enum UlduarData
     DATA_REPAIR_STATION2                    = 104,
     DATA_UNBROKEN_ACHIEVEMENT               = 105,
 
-    // Razorscales Harpoon Fire State GUIDs
-    DATA_HARPOON_FIRE_STATE_1               = 200,
-    DATA_HARPOON_FIRE_STATE_2               = 201,
-    DATA_HARPOON_FIRE_STATE_3               = 202,
-    DATA_HARPOON_FIRE_STATE_4               = 203,
-
-    // Mimiron's first vehicle (spawned by default)
+    // Mimiron creatures
     DATA_MIMIRON_LEVIATHAN_MKII             = 301,
     DATA_MIMIRON_VX001                      = 302,
     DATA_MIMIRON_ACU                        = 303,
