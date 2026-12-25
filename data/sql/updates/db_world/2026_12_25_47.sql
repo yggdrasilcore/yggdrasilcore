@@ -1,6 +1,6 @@
 --
-DELETE FROM `acore_string` WHERE `entry` IN (5088, 5089);
-INSERT INTO `acore_string` (`entry`, `content_default`) VALUES
+DELETE FROM `ycore_string` WHERE `entry` IN (5088, 5089);
+INSERT INTO `ycore_string` (`entry`, `content_default`) VALUES
 (5088, 'Quest: {} ({}) \nStatus: {}'),
 (5089, 'Quest can\'t be taken!');
 
