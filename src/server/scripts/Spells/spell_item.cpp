@@ -3452,6 +3452,24 @@ class spell_item_rocket_boots : public SpellScript
     }
 };
 
+// 55002 - Flexweave Underlay
+class spell_item_flexweave_underlay : public SpellScript
+{
+    PrepareSpellScript(spell_item_flexweave_underlay);
+
+    SpellCastResult CheckCast()
+    {
+        if (GetCaster()->IsFlying() || GetCaster()->IsFalling())
+            return SPELL_CAST_OK;
+        return SPELL_FAILED_NOT_FLYING;
+    }
+
+    void Register() override
+    {
+        OnCheckCast += SpellCheckCastFn(spell_item_flexweave_underlay::CheckCast);
+    }
+};
+
 class spell_item_healing_injector : public SpellScript
 {
     PrepareSpellScript(spell_item_healing_injector);
@@ -4475,4 +4493,5 @@ void AddSC_item_spell_scripts()
     RegisterSpellScript(spell_item_bloodsail_admiral_hat);
     RegisterSpellScript(spell_item_brewfest_hops);
     RegisterSpellScript(spell_item_lucky);
+    RegisterSpellScript(spell_item_flexweave_underlay);
 }
