@@ -93,7 +93,7 @@ struct boss_priestess_delrissa : public BossAI
         if (instance->GetBossState(DATA_DELRISSA) != DONE)
         {
             std::vector<uint32> helpersList(std::begin(helpersEntries), std::end(helpersEntries));
-            Acore::Containers::RandomResize(helpersList, MAX_ACTIVE_HELPERS);
+            Ycore::Containers::RandomResize(helpersList, MAX_ACTIVE_HELPERS);
 
             uint8 j = 0;
             for (uint32 entry : helpersList)
@@ -141,7 +141,7 @@ struct boss_priestess_delrissa : public BossAI
 
         ScheduleTimedEvent(2s, [&] {
             std::list<Creature*> cList = DoFindFriendlyMissingBuff(40.0f, SPELL_POWER_WORD_SHIELD);
-            if (Unit* target = Acore::Containers::SelectRandomContainerElement(cList))
+            if (Unit* target = Ycore::Containers::SelectRandomContainerElement(cList))
                 DoCast(target, SPELL_POWER_WORD_SHIELD);
         }, 10s);
 
@@ -160,7 +160,7 @@ struct boss_priestess_delrissa : public BossAI
                     target = me;
                     break;
                 case 2:
-                    target = ObjectAccessor::GetCreature(*me, Acore::Containers::SelectRandomContainerElement(summons));
+                    target = ObjectAccessor::GetCreature(*me, Ycore::Containers::SelectRandomContainerElement(summons));
                     break;
             }
 
