@@ -205,6 +205,7 @@ SpellInfo const* ProcEventInfo::GetSpellInfo() const
 #pragma warning(disable:4355)
 #endif
 Unit::Unit() : WorldObject(),
+    _isCombatDisallowed(false),
     m_movedByPlayer(nullptr),
     m_lastSanctuaryTime(0),
     IsAIEnabled(false),
@@ -13734,6 +13735,9 @@ void Unit::Dismount()
 
 void Unit::SetInCombatWith(Unit* enemy, uint32 duration)
 {
+    if (IsCombatDisallowed() || enemy->IsCombatDisallowed())
+        return;
+
     // Xinef: Dont allow to start combat with triggers
     if (enemy->IsCreature() && enemy->ToCreature()->IsTrigger())
         return;
