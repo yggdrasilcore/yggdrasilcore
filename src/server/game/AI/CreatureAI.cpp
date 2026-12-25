@@ -199,8 +199,6 @@ void CreatureAI::MoveInLineOfSight(Unit* who)
         AttackStart(who);
 }
 
-<<<<<<< HEAD
-=======
 void CreatureAI::OnOwnerCombatInteraction(Unit* target)
 {
     if (!target || !me->IsAlive())
@@ -210,7 +208,6 @@ void CreatureAI::OnOwnerCombatInteraction(Unit* target)
         me->EngageWithTarget(target);
 }
 
->>>>>>> 48fa4d285 (fix(Core/Scripts): Fix DK pets not correctly attacking (#25128))
 // Distract creature, if player gets too close while stealthed/prowling
 void CreatureAI::TriggerAlert(Unit const* who) const
 {

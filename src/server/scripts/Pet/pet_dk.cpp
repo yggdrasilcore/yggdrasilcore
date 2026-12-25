@@ -172,8 +172,8 @@ struct npc_pet_dk_ebon_gargoyle : ScriptedAI
             _initialSelection = false;
             // Find victim of Summon Gargoyle spell
             std::list<Unit*> targets;
-            Acore::AnyUnfriendlyUnitInObjectRangeCheck u_check(me, me, 50.0f);
-            Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(me, targets, u_check);
+            Ycore::AnyUnfriendlyUnitInObjectRangeCheck u_check(me, me, 50.0f);
+            Ycore::UnitListSearcher<Ycore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(me, targets, u_check);
             Cell::VisitObjects(me, searcher, 50.0f);
             for (auto const& target : targets)
                 if (target->GetAura(SPELL_DK_SUMMON_GARGOYLE_1, me->GetOwnerGUID()))
@@ -308,12 +308,29 @@ struct npc_pet_dk_army_of_the_dead : public AggressorAI
 
     bool CanAIAttack(Unit const* target) const override
     {
-        if (!target)
-            return false;
-        Unit* owner = me->GetOwner();
-        if (owner && !target->IsInCombatWith(owner))
-            return false;
-        return AggressorAI::CanAIAttack(target);
+        me->AddAura(35340, me);
+        if (Aura* aura = me->GetAura(35340))
+            aura->SetDuration(4000);
+        me->HandleEmoteCommand(EMOTE_ONESHOT_EMERGE);
+
+        if (Unit* owner = summoner->ToUnit())
+        {
+            Unit* victim = owner->GetVictim();
+
+            if (victim && me->IsValidAttackTarget(victim))
+            {
+                AttackStart(victim);
+            }
+            else
+            {
+                // If there is no valid target, attack the nearest enemy within 30m
+                if (Unit* nearest = me->SelectNearbyTarget(nullptr, 30.0f))
+                {
+                    if (me->IsValidAttackTarget(nearest))
+                        AttackStart(nearest);
+                }
+            }
+        }
     }
 };
 
