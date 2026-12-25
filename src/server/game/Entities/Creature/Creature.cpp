@@ -2065,6 +2065,9 @@ bool Creature::IsAlwaysDetectableFor(WorldObject const* seer) const
 
 bool Creature::CanStartAttack(Unit const* who) const
 {
+    if (IsCombatDisallowed())
+        return false;
+
     // Post-spawn aggro delay: ignore movement-based proximity aggro until the
     // timer runs out. Creature::Update picks a nearby target once the delay
     // has elapsed, so the creature still engages. A unit already in combat
