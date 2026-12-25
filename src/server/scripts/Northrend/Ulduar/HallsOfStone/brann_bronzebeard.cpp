@@ -795,7 +795,6 @@ public:
                 if (cr)
                 {
                     cr->AI()->AttackStart(me);
-                    cr->AddThreat(me, 100.0f);
                     cr->SetInCombatWithZone();
                 }
             }
@@ -1158,6 +1157,28 @@ class spell_hos_dark_matter_size : public SpellScript
     }
 };
 
+// 51774 - Taunt
+class spell_taunt_brann : public SpellScript
+{
+    PrepareSpellScript(spell_taunt_brann);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (!caster || !target)
+            return;
+
+        uint32 spellId = GetEffectValue(); // 51775
+        target->CastSpell(caster, spellId, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_taunt_brann::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
 void AddSC_brann_bronzebeard()
 {
     new brann_bronzebeard();
@@ -1166,4 +1187,5 @@ void AddSC_brann_bronzebeard()
     new iron_golem_custodian();
     RegisterSpellScript(spell_hos_dark_matter);
     RegisterSpellScript(spell_hos_dark_matter_size);
+    RegisterSpellScript(spell_taunt_brann);
 }
