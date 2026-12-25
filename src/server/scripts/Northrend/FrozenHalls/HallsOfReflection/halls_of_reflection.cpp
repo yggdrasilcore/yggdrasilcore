@@ -155,12 +155,16 @@ public:
         {
             QuestStatus status = player->GetQuestStatus(creature->GetEntry() == NPC_SYLVANAS_PART1 ? QUEST_DELIVRANCE_FROM_THE_PIT_H2 : QUEST_DELIVRANCE_FROM_THE_PIT_A2);
             if (status == QUEST_STATUS_COMPLETE || status == QUEST_STATUS_REWARDED)
-                AddGossipItemFor(player, creature->GetEntry() == NPC_SYLVANAS_PART1 ? GOSSIP_MENU_SYLVANAS : GOSISP_MENU_JAINA, GOSSIP_OPTION_START, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                {
+                    AddGossipItemFor(player, creature->GetEntry() == NPC_SYLVANAS_PART1 ? GOSSIP_MENU_SYLVANAS : GOSISP_MENU_JAINA, GOSSIP_OPTION_START, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 1);
+                }
 
             // once last quest is completed, she offers this shortcut of the starting event
             status = player->GetQuestStatus(creature->GetEntry() == NPC_SYLVANAS_PART1 ? QUEST_WRATH_OF_THE_LICH_KING_H2 : QUEST_WRATH_OF_THE_LICH_KING_A2);
             if (status == QUEST_STATUS_COMPLETE || status == QUEST_STATUS_REWARDED)
+            {
                 AddGossipItemFor(player, creature->GetEntry() == NPC_SYLVANAS_PART1 ? GOSSIP_MENU_SYLVANAS : GOSISP_MENU_JAINA, GOSSIP_OPTION_START_SKIP, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF + 2);
+            }
         }
 
         SendGossipMenuFor(player, player->GetGossipTextId(creature), creature->GetGUID());
@@ -186,13 +190,13 @@ public:
         ClearGossipMenuFor(player);
         switch (uiAction)
         {
-            case GOSSIP_ACTION_INFO_DEF + 1:
+            case GOSSIP_ACTION_INFO_DEF+1:
                 CloseGossipMenuFor(player);
                 if (creature->AI())
                     creature->AI()->DoAction(ACTION_START_INTRO);
                 creature->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
                 break;
-            case GOSSIP_ACTION_INFO_DEF + 2:
+            case GOSSIP_ACTION_INFO_DEF+2:
                 CloseGossipMenuFor(player);
                 if (creature->AI())
                     creature->AI()->DoAction(ACTION_SKIP_INTRO);
@@ -212,13 +216,13 @@ public:
     {
         npc_hor_leaderAI(Creature* creature) : NullCreatureAI(creature)
         {
-            instance = me->GetInstanceScript();
-            if (!instance)
+            pInstance = me->GetInstanceScript();
+            if (!pInstance)
                 me->IsAIEnabled = false;
-            first = (instance && !instance->GetPersistentData(PERSISTENT_DATA_INTRO));
+            first = (pInstance && !pInstance->GetData(DATA_INTRO));
         }
 
-        InstanceScript* instance;
+        InstanceScript* pInstance;
         EventMap events;
         bool first;
         bool shortver;
@@ -258,7 +262,7 @@ public:
             switch (events.ExecuteEvent())
             {
             case EVENT_PRE_INTRO_1:
-                if (instance)
+                if (pInstance)
                 {
 
                     me->SetSheath(SHEATH_STATE_MELEE);
@@ -268,8 +272,10 @@ public:
                 break;
             case EVENT_PRE_INTRO_2:
                 if (me->GetEntry() == NPC_JAINA_PART1)
+                {
                     Talk(SAY_JAINA_INTRO_1);
-                me->GetMotionMaster()->MovePoint(0, SpawnPos);
+                }
+                    me->GetMotionMaster()->MovePoint(0, SpawnPos);
                 break;
             case EVENT_TALK_LEADER_1:
                 me->SetSheath(SHEATH_STATE_UNARMED);
@@ -286,16 +292,19 @@ public:
                 shortver = false;
                 me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
                 me->GetMotionMaster()->MovePoint(0, MoveThronePos);
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
                 {
-                    loralen->LoadEquipment(true);
-                    loralen->SetVisible(true);
-                    loralen->SetWalk(true);
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenMidleFollowPos);
+                    pLoralen->LoadEquipment(true);
+                    pLoralen->SetVisible(true);
+                    pLoralen->SetWalk(true);
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenMidleFollowPos);
+
                 }
                 // Begining of intro is differents between factions as the speech sequence and timers are differents.
                 if (me->GetEntry() == NPC_JAINA_PART1)
+                {
                     events.ScheduleEvent(EVENT_INTRO_A2_1, 10s);
+                }
                 else
                 {
                     events.ScheduleEvent(EVENT_INTRO_H2_2, 9s);
@@ -308,8 +317,10 @@ public:
                 shortver = true;
                 me->SetUInt32Value(UNIT_NPC_EMOTESTATE, (me->GetEntry() == NPC_JAINA_PART1 ? EMOTE_STATE_READY2H : EMOTE_STATE_READY1H));
                 me->GetMotionMaster()->MovePoint(0, MoveThronePos);
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowPos);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowPos);
+                }
                 events.ScheduleEvent(EVENT_INTRO_LK_1, 0ms);
                 break;
 
@@ -323,25 +334,25 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_3, 10s);
                 break;
             case EVENT_INTRO_A2_3:
-                instance->HandleGameObject(GO_FROSTMOURNE, true);
-                DoCastSelf(SPELL_FROSTMOURNE_SPAWN_SOUND, true);
-                //DoCastSelf(SPELL_ARCANE_CAST_VISUAL);// the sniff is missing from the alliance
+                pInstance->HandleGameObject(pInstance->GetGuidData(GO_FROSTMOURNE), true);
+                me->CastSpell(me, SPELL_FROSTMOURNE_SPAWN_SOUND, true);
+                //me->CastSpell(me, SPELL_ARCANE_CAST_VISUAL, false);// the sniff is missing from the alliance
                 events.ScheduleEvent(EVENT_INTRO_A2_4, 10s);
                 break;
             case EVENT_INTRO_A2_4:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
-                    uther->SetVisible(true);
-                    if (Aura* a = uther->AddAura(SPELL_SHADOWMOURNE_VISUAL, uther))
+                    pUther->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
+                    pUther->SetVisible(true);
+                    if (Aura* a = pUther->AddAura(SPELL_SHADOWMOURNE_VISUAL, pUther))
                         a->SetDuration(8000);
                 }
                 events.ScheduleEvent(EVENT_INTRO_A2_5, 2s);
                 break;
             case EVENT_INTRO_A2_5:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_1);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_1);
                     events.ScheduleEvent(EVENT_INTRO_A2_6, 3s);
                 }
                 break;
@@ -350,8 +361,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_7, 6s);
                 break;
             case EVENT_INTRO_A2_7:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_2);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                {
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_2);
+                }
                 events.ScheduleEvent(EVENT_INTRO_A2_8, 6500ms);
                 break;
             case EVENT_INTRO_A2_8:
@@ -359,8 +372,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_9, 2s);
                 break;
             case EVENT_INTRO_A2_9:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_3);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                {
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_3);
+                }
                 events.ScheduleEvent(EVENT_INTRO_A2_10, 9s);
                 break;
             case EVENT_INTRO_A2_10:
@@ -368,8 +383,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_11, 5s);
                 break;
             case EVENT_INTRO_A2_11:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_4);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                {
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_4);
+                }
                 events.ScheduleEvent(EVENT_INTRO_A2_12, 11s);
                 break;
             case EVENT_INTRO_A2_12:
@@ -377,8 +394,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_13, 4s);
                 break;
             case EVENT_INTRO_A2_13:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_5);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                {
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_5);
+                }
                 events.ScheduleEvent(EVENT_INTRO_A2_14, 12s + 500ms);
                 break;
             case EVENT_INTRO_A2_14:
@@ -386,13 +405,15 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_15, 10s);
                 break;
             case EVENT_INTRO_A2_15:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_6);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                {
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_6);
+                }
                 events.ScheduleEvent(EVENT_INTRO_A2_16, 24s);
                 break;
             case EVENT_INTRO_A2_16:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_7);
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_7);
                 events.ScheduleEvent(EVENT_INTRO_A2_17, 4s);
                 break;
             case EVENT_INTRO_A2_17:
@@ -400,10 +421,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_A2_18, 2s);
                 break;
             case EVENT_INTRO_A2_18:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_A2_8);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_A2_8);
                 }
                 events.ScheduleEvent(EVENT_INTRO_A2_19, 11s);
                 break;
@@ -414,13 +435,17 @@ public:
 
                 // H2 Intro Events
             case EVENT_LORALEN_MOVE_1:
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowPos);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowPos);
+                }
                 break;
 
             case EVENT_LORALEN_MOVE_2:
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->HandleEmoteCommand(EMOTE_ONESHOT_KNEEL);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->HandleEmoteCommand(EMOTE_ONESHOT_KNEEL);
+                }
                 break;
 
             case EVENT_INTRO_H2_2:
@@ -437,13 +462,13 @@ public:
                 break;
 
             case EVENT_INTRO_H2_3:
-                DoCastSelf(SPELL_SUMMON_SOULS);
+                me->CastSpell(me, SPELL_SUMMON_SOULS, false);
                 events.ScheduleEvent(EVENT_INTRO_H2_3_1, 5s);
                 break;
 
             case EVENT_INTRO_H2_3_1:
-                DoCastSelf(SPELL_FROSTMOURNE_SPAWN_SOUND);
-                instance->HandleGameObject(GO_FROSTMOURNE, true);
+                me->CastSpell(me, SPELL_FROSTMOURNE_SPAWN_SOUND, false);
+                pInstance->HandleGameObject(pInstance->GetGuidData(GO_FROSTMOURNE), true);
                 events.ScheduleEvent(EVENT_INTRO_H2_3_2, 3s);
                 break;
 
@@ -452,20 +477,22 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_H2_4, 2s);
                 break;
             case EVENT_INTRO_H2_4:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->SetVisible(true);
-                    if (Aura* a = uther->AddAura(SPELL_SHADOWMOURNE_VISUAL, uther))
+                    pUther->SetVisible(true);
+                    if (Aura* a = pUther->AddAura(SPELL_SHADOWMOURNE_VISUAL, pUther))
+                    {
                         a->SetDuration(8000);
+                    }
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_5, 7s);
                 break;
 
             case EVENT_INTRO_H2_5:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_1);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_1);
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_6, 11s);
                 break;
@@ -475,10 +502,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_H2_7, 2s + 500ms);
                 break;
             case EVENT_INTRO_H2_7:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_2);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_2);
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_8, 9s);//
                 break;
@@ -488,10 +515,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_H2_9, 5s);
                 break;
             case EVENT_INTRO_H2_9:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_3);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_3);
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_10, 20s);
                 break;
@@ -501,10 +528,10 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_H2_11, 3s);
                 break;
             case EVENT_INTRO_H2_11:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_4);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_4);
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_12, 21s + 500ms);
                 break;
@@ -514,18 +541,19 @@ public:
                 events.ScheduleEvent(EVENT_INTRO_H2_13, 3s + 500ms);
                 break;
             case EVENT_INTRO_H2_13:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_5);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_5);
+
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_14, 12s + 500ms);
                 break;
             case EVENT_INTRO_H2_14:
-                if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                 {
-                    uther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    uther->AI()->Talk(SAY_UTHER_INTRO_H2_6);
+                    pUther->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pUther->AI()->Talk(SAY_UTHER_INTRO_H2_6);
                 }
                 events.ScheduleEvent(EVENT_INTRO_H2_15, 8s);
                 break;
@@ -537,25 +565,25 @@ public:
 
                 // Remaining Intro Events common for both faction
             case EVENT_INTRO_LK_1:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                if (Creature* pLichKing = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                 {
 
-                    instance->HandleGameObject(GO_ARTHAS_DOOR, true);
-                    lichKing->SetVisible(true);
+                    pInstance->HandleGameObject(pInstance->GetGuidData(GO_ARTHAS_DOOR), true);
+                    pLichKing->SetVisible(true);
 
-                    lichKing->GetMotionMaster()->MovePoint(0, LichKingMoveMidlelThronePos, FORCED_MOVEMENT_NONE, 0.f, false);
+                    pLichKing->GetMotionMaster()->MovePoint(0, LichKingMoveMidlelThronePos, FORCED_MOVEMENT_NONE, 0.f, false);
 
                 }
 
                 if (!shortver)
-                    if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                    if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                     {
-                        uther->HandleEmoteCommand(EMOTE_ONESHOT_EXCLAMATION);
+                        pUther->HandleEmoteCommand(EMOTE_ONESHOT_EXCLAMATION);
                         if (me->GetEntry() == NPC_JAINA_PART1)
 
-                            uther->AI()->Talk(SAY_UTHER_INTRO_A2_9);
+                            pUther->AI()->Talk(SAY_UTHER_INTRO_A2_9);
                         else
-                            uther->AI()->Talk(SAY_UTHER_INTRO_H2_7);
+                            pUther->AI()->Talk(SAY_UTHER_INTRO_H2_7);
 
                     }
                 events.ScheduleEvent(EVENT_INTRO_LK_1_1, 9s);
@@ -565,100 +593,102 @@ public:
                 break;
 
             case EVENT_INTRO_LK_1_1:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                 {
-                    lichKing->HandleEmoteCommand(EMOTE_ONESHOT_EXCLAMATION);
-                    lichKing->AI()->Talk(SAY_LK_INTRO_1);
+                    pLichKing->HandleEmoteCommand(EMOTE_ONESHOT_EXCLAMATION);
+                    pLichKing->AI()->Talk(SAY_LK_INTRO_1);
                 }
                 break;
 
             case EVENT_INTRO_LK_1_2:
                 if (!shortver)
-                    if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                    if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                     {
-                        uther->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_COWER);
-                        uther->SetFacingTo(0.89f);
+                        pUther->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_COWER);
+                        pUther->SetFacingTo(0.89f);
                     }
                 break;
 
             case EVENT_INTRO_LK_1_3:
-                instance->HandleGameObject(GO_ARTHAS_DOOR, false);
+                pInstance->HandleGameObject(pInstance->GetGuidData(GO_ARTHAS_DOOR), false);
                 break;
 
             case EVENT_INTRO_LK_2:
                 if (!shortver)
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                    if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                     {
-                        lichKing->SetVisible(true);
-                        lichKing->GetMotionMaster()->MovePoint(0, LichKingMoveThronePos, FORCED_MOVEMENT_NONE, 0.f, false);
+                        pLichKing->SetVisible(true);
+                        pLichKing->GetMotionMaster()->MovePoint(0, LichKingMoveThronePos, FORCED_MOVEMENT_NONE, 0.f, false);
                     }
                 events.ScheduleEvent(EVENT_INTRO_LK_2_1, 1s);
                 break;
 
             case EVENT_INTRO_LK_2_1:
                 if (!shortver)
-                    if (Creature* uther = instance->GetCreature(NPC_UTHER))
+                    if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
                     {
-                        uther->SendPlaySpellVisual(SPELL_UTHER_DESPAWN);
-                        uther->CastSpell(uther, SPELL_UTHER_DESPAWN, true);
+                        pUther->SendPlaySpellVisual(SPELL_UTHER_DESPAWN);
+                        pUther->CastSpell(pUther, SPELL_UTHER_DESPAWN, true);
                     }
                 events.ScheduleEvent(EVENT_INTRO_LK_3, 2s);
                 break;
 
             case EVENT_INTRO_LK_3:
                 if (!shortver)
-                    if (Creature* uther = instance->GetCreature(NPC_UTHER))
-                        uther->SetVisible(false);
+                    if (Creature* pUther = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_UTHER)))
+                    {
+                        pUther->SetVisible(false);
+                    }
                 events.ScheduleEvent(EVENT_INTRO_LK_4, 6s);
                 break;
 
             case EVENT_INTRO_LK_4:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                 {
-                    lichKing->HandleEmoteCommand(EMOTE_ONESHOT_QUESTION);
-                    lichKing->AI()->Talk(SAY_LK_INTRO_2);
+                    pLichKing->HandleEmoteCommand(EMOTE_ONESHOT_QUESTION);
+                    pLichKing->AI()->Talk(SAY_LK_INTRO_2);
                 }
                 events.ScheduleEvent(EVENT_INTRO_LK_4_2, 10s);
                 break;
 
             case EVENT_INTRO_LK_4_2:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                 {
-                    lichKing->LoadEquipment(1, true);
-                    lichKing->SendMovementFlagUpdate();
-                    lichKing->CastSpell(lichKing, SPELL_FROSTMOURNE_EQUIP);
-                    instance->HandleGameObject(GO_FROSTMOURNE, false);
+                    pLichKing->LoadEquipment(1, true);
+                    pLichKing->SendMovementFlagUpdate();
+                    pLichKing->CastSpell(pLichKing, SPELL_FROSTMOURNE_EQUIP, false);
+                    pInstance->HandleGameObject(pInstance->GetGuidData(GO_FROSTMOURNE), false);
                     events.ScheduleEvent(EVENT_INTRO_LK_4_3, 1750ms);
                 }
                 events.ScheduleEvent(EVENT_INTRO_LK_5, 6s);
                 break;
 
             case EVENT_INTRO_LK_4_3:
-                if (GameObject* go = instance->GetGameObject(GO_FROSTMOURNE))
+                if (GameObject* go = pInstance->instance->GetGameObject(pInstance->GetGuidData(GO_FROSTMOURNE)))
                     go->SetPhaseMask(2, true);
                 break;
             case EVENT_INTRO_LK_5:
-                if (Creature* falric = instance->GetCreature(DATA_FALRIC))
+                if (Creature* pFalric = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_FALRIC)))
                 {
-                    falric->UpdatePosition(5274.9f, 2039.2f, 709.319f, 5.4619f, true);
-                    falric->StopMovingOnCurrentPos();
-                    falric->SetVisible(true);
-                    if (falric->IsAlive())
+                    pFalric->UpdatePosition(5274.9f, 2039.2f, 709.319f, 5.4619f, true);
+                    pFalric->StopMovingOnCurrentPos();
+                    pFalric->SetVisible(true);
+                    if (pFalric->IsAlive())
                     {
-                        falric->GetMotionMaster()->MovePoint(0, FalricMovePos);
-                        if (Aura* a = falric->AddAura(SPELL_SHADOWMOURNE_VISUAL, falric))
+                        pFalric->GetMotionMaster()->MovePoint(0, FalricMovePos);
+                        if (Aura* a = pFalric->AddAura(SPELL_SHADOWMOURNE_VISUAL, pFalric))
                             a->SetDuration(8000);
                     }
                 }
-                if (Creature* marwyn = instance->GetCreature(DATA_MARWYN))
+                if (Creature* pMarwyn = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_MARWYN)))
                 {
-                    marwyn->UpdatePosition(5343.77f, 1973.86f, 709.319f, 2.35173f, true);
-                    marwyn->StopMovingOnCurrentPos();
-                    marwyn->SetVisible(true);
-                    if (marwyn->IsAlive())
+                    pMarwyn->UpdatePosition(5343.77f, 1973.86f, 709.319f, 2.35173f, true);
+                    pMarwyn->StopMovingOnCurrentPos();
+                    pMarwyn->SetVisible(true);
+                    if (pMarwyn->IsAlive())
                     {
-                        marwyn->GetMotionMaster()->MovePoint(0, MarwynMovePos);
-                        if (Aura* a = marwyn->AddAura(SPELL_SHADOWMOURNE_VISUAL, marwyn))
+                        pMarwyn->GetMotionMaster()->MovePoint(0, MarwynMovePos);
+                        if (Aura* a = pMarwyn->AddAura(SPELL_SHADOWMOURNE_VISUAL, pMarwyn))
                             a->SetDuration(8000);
                     }
                 }
@@ -669,55 +699,57 @@ public:
                 break;
 
             case EVENT_INTRO_LK_5_1:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
                 {
-                    lichKing->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
-                    lichKing->AI()->Talk(SAY_LK_INTRO_3);
+                    pLichKing->HandleEmoteCommand(EMOTE_ONESHOT_TALK);
+                    pLichKing->AI()->Talk(SAY_LK_INTRO_3);
                 }
                 break;
 
             case EVENT_INTRO_LK_5_2:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
-                    lichKing->GetMotionMaster()->MovePoint(0, LichKingMoveAwayPos, FORCED_MOVEMENT_NONE, 0.f, false);
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
+                {
+                    pLichKing->GetMotionMaster()->MovePoint(0, LichKingMoveAwayPos, FORCED_MOVEMENT_NONE, 0.f, false);
+                }
                 break;
 
             case EVENT_INTRO_LK_5_3:
                 me->SetSpeed(MOVE_RUN, 1.6);
                 me->SetSheath(SHEATH_STATE_MELEE);
                 me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_READY1H);
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
                 {
-                    loralen->SetSheath(SHEATH_STATE_MELEE);
-                    loralen->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_READY1H);
-                    loralen->SetWalk(false);
-                    loralen->LoadEquipment(true);
+                    pLoralen->SetSheath(SHEATH_STATE_MELEE);
+                    pLoralen->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_READY1H);
+                    pLoralen->SetWalk(false);
+                    pLoralen->LoadEquipment(true);
                 }
                 break;
 
             case EVENT_INTRO_LK_6:
-                if (Creature* falric = instance->GetCreature(DATA_FALRIC))
+                if (Creature* pFalric = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_FALRIC)))
                 {
-                    falric->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
-                    falric->AI()->Talk(SAY_FALRIC_INTRO_1);
+                    pFalric->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
+                    pFalric->AI()->Talk(SAY_FALRIC_INTRO_1);
                 }
                 events.ScheduleEvent(EVENT_INTRO_LK_7, 2s);
                 break;
 
             case EVENT_INTRO_LK_7:
-                if (Creature* marwyn = instance->GetCreature(DATA_MARWYN))
+                if (Creature* pMarwyn = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_MARWYN)))
                 {
-                    marwyn->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
-                    marwyn->AI()->Talk(SAY_MARWYN_INTRO_1);
+                    pMarwyn->HandleEmoteCommand(EMOTE_ONESHOT_BOW);
+                    pMarwyn->AI()->Talk(SAY_MARWYN_INTRO_1);
                 }
                 events.ScheduleEvent(EVENT_INTRO_LK_8, 3s);
                 break;
 
             case EVENT_INTRO_LK_8:
-                if (Creature* falric = instance->GetCreature(DATA_FALRIC))
+                if (Creature* pFalric = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_FALRIC)))
                 {
-                    falric->AI()->Talk(SAY_FALRIC_INTRO_2);
-                    instance->SetData(ACTION_SHOW_TRASH, 1);
-                    instance->HandleGameObject(GO_ARTHAS_DOOR, true);
+                    pFalric->AI()->Talk(SAY_FALRIC_INTRO_2);
+                    pInstance->SetData(ACTION_SHOW_TRASH, 1);
+                    pInstance->HandleGameObject(pInstance->GetGuidData(GO_ARTHAS_DOOR), true);
                 }
                 events.ScheduleEvent(EVENT_INTRO_LK_9, 6s);
                 break;
@@ -733,28 +765,39 @@ public:
                     me->HandleEmoteCommand(EMOTE_ONESHOT_EXCLAMATION);
                     me->GetMotionMaster()->MovePoint(0, LichKingMoveAwayPos, FORCED_MOVEMENT_NONE, 0.f, false);
                 }
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk1, FORCED_MOVEMENT_NONE, 0.f, false);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk1, FORCED_MOVEMENT_NONE, 0.f, false);
+                }
                 events.ScheduleEvent(EVENT_INTRO_LK_10, 1s + 500ms);
                 break;
 
             case EVENT_INTRO_LK_10:
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk2, FORCED_MOVEMENT_NONE, 0.f, false);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk2, FORCED_MOVEMENT_NONE, 0.f, false);
+
+                }
                 events.ScheduleEvent(EVENT_INTRO_LK_11, 2s);
                 break;
 
             case EVENT_INTRO_LK_11:
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk3, FORCED_MOVEMENT_NONE, 0.f, false);
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowLk3, FORCED_MOVEMENT_NONE, 0.f, false);
+                }
                 events.ScheduleEvent(EVENT_INTRO_LK_12, 5s + 500ms);
                 break;
 
             case EVENT_INTRO_LK_12:
-                if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_EVENT))
-                    lichKing->SetVisible(false);
-                if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
-                    loralen->GetMotionMaster()->MovePoint(0, LoralenFollowLkFinal, FORCED_MOVEMENT_NONE, 0.f, false);
+                if (Creature* pLichKing = ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(NPC_LICH_KING_EVENT)))
+                {
+                    pLichKing->SetVisible(false);
+                }
+                if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
+                {
+                    pLoralen->GetMotionMaster()->MovePoint(0, LoralenFollowLkFinal, FORCED_MOVEMENT_NONE, 0.f, false);
+                }
                 events.ScheduleEvent(EVENT_INTRO_LK_13, 2s);
                     break;
                 case EVENT_INTRO_LK_13:
@@ -763,19 +806,19 @@ public:
                     break;
 
                 case EVENT_INTRO_END:
-                    instance->HandleGameObject(GO_ARTHAS_DOOR, false);
-                    instance->HandleGameObject(GO_FRONT_DOOR, false);
+                    pInstance->HandleGameObject(pInstance->GetGuidData(GO_ARTHAS_DOOR), false);
+                    pInstance->HandleGameObject(pInstance->GetGuidData(GO_FRONT_DOOR), false);
                     events.ScheduleEvent(EVENT_INTRO_END_SET, 3s);
                     break;
                 case EVENT_INTRO_END_SET:
-                    if (Creature* loralen = instance->GetCreature(NPC_DARK_RANGER_LORALEN))
+                    if (Creature* pLoralen = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_DARK_RANGER_LORALEN)))
                     {
-                        loralen->UpdatePosition(5369.71289f, 2083.6330f, 707.695129f, 0.188739f, true);
-                        loralen->StopMovingOnCurrentPos();
-                        loralen->SetVisible(true);
-                        loralen->KillSelf(loralen);
+                        pLoralen->UpdatePosition(5369.71289f, 2083.6330f, 707.695129f, 0.188739f, true);
+                        pLoralen->StopMovingOnCurrentPos();
+                        pLoralen->SetVisible(true);
+                        pLoralen->KillSelf(pLoralen);
                     }
-                    instance->SetData(DATA_INTRO, DONE);
+                    pInstance->SetData(DATA_INTRO, DONE);
                     break;
             }
         }
@@ -816,21 +859,6 @@ enum TrashSpells
     SPELL_CURSED_ARROW                            = 72222,
     SPELL_FROST_TRAP                              = 72215,
     SPELL_ICE_SHOT                                = 72268,
-
-    // Phantom Mage (clone visual)
-    SPELL_HALLUCINATION_CLONE                     = 72343,
-
-    // Raging Ghoul
-    SPELL_LEAP                                    = 70150,
-
-    // Risen Witch Doctor
-    SPELL_CURSE_OF_DOOM                           = 70144,
-    SPELL_SHADOW_BOLT_WD                          = 70080,
-    SPELL_SHADOW_BOLT_VOLLEY                      = 70145,
-
-    // Lumbering Abomination
-    SPELL_VOMIT_SPRAY                             = 70176,
-    SPELL_CLEAVE                                  = 40505,
 };
 
 enum TrashEvents
@@ -868,591 +896,704 @@ enum TrashEvents
     EVENT_ICE_SHOT,
 };
 
-struct npc_ghostly_priest: public ScriptedAI
+class npc_ghostly_priest : public CreatureScript
 {
-    npc_ghostly_priest(Creature* creature) : ScriptedAI(creature) {}
+public:
+    npc_ghostly_priest() : CreatureScript("npc_ghostly_priest") { }
 
-    void DoAction(int32 action) override
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        if (action == 1)
+        return GetHallsOfReflectionAI<npc_ghostly_priestAI>(creature);
+    }
+
+    struct npc_ghostly_priestAI: public ScriptedAI
+    {
+        npc_ghostly_priestAI(Creature* c) : ScriptedAI(c) {}
+
+        EventMap events;
+
+        void DoAction(int32 a) override
         {
-            me->SetInCombatWithZone();
-            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
-                AttackStart(target);
-        }
-    }
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_SHADOW_WORD_PAIN, 5s);
-        events.ScheduleEvent(EVENT_CIRCLE_OF_DESTRUCTION, 8s);
-        events.ScheduleEvent(EVENT_COWER_IN_FEAR, 10s);
-        events.ScheduleEvent(EVENT_DARK_MENDING, 8s);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!urand(0,9))
-            Talk(SAY_WAVE_DEATH);
-    }
-
-    void AttackStart(Unit* who) override
-    {
-        if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-            return;
-        ScriptedAI::AttackStart(who);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
-        {
-            case EVENT_SHADOW_WORD_PAIN:
-                if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
-                    DoCast(target, SPELL_SHADOW_WORD_PAIN);
-                events.ScheduleEvent(EVENT_SHADOW_WORD_PAIN, 5s);
-                break;
-            case EVENT_CIRCLE_OF_DESTRUCTION:
-                if (Unit* target = SelectTargetFromPlayerList(10.0f, 0, true))
-                    DoCast(target, SPELL_CIRCLE_OF_DESTRUCTION);
-                events.ScheduleEvent(EVENT_CIRCLE_OF_DESTRUCTION, 12s);
-                break;
-            case EVENT_COWER_IN_FEAR:
-                if (Unit* target = SelectTargetFromPlayerList(20.0f, 0, true))
-                    DoCast(target, SPELL_COWER_IN_FEAR);
-                events.ScheduleEvent(EVENT_COWER_IN_FEAR, 10s);
-                break;
-            case EVENT_DARK_MENDING:
-                if (Unit* target = DoSelectLowestHpFriendly(35.0f, DUNGEON_MODE(20000, 35000)))
-                {
-                    DoCast(target, SPELL_DARK_MENDING);
-                    events.ScheduleEvent(EVENT_DARK_MENDING, 6s);
-                }
-                else
-                    events.ScheduleEvent(EVENT_DARK_MENDING, 3s);
-                break;
-        }
-
-        DoMeleeAttackIfReady();
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
-        {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetImmuneToAll(false);
-        }
-    }
-};
-
-struct npc_phantom_mage: public ScriptedAI
-{
-    npc_phantom_mage(Creature* creature) : ScriptedAI(creature) {}
-
-    void DoAction(int32 action) override
-    {
-        if (action == 1)
-        {
-            me->SetInCombatWithZone();
-            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
-                AttackStart(target);
-        }
-    }
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_FIREBALL, 3s);
-        events.ScheduleEvent(EVENT_FLAMESTRIKE, 6s);
-        events.ScheduleEvent(EVENT_FROSTBOLT, 9s);
-        events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 12s);
-        events.ScheduleEvent(EVENT_HALLUCINATION, 40s);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!urand(0,9))
-            Talk(SAY_WAVE_DEATH);
-    }
-
-    void AttackStart(Unit* who) override
-    {
-        if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-            return;
-        ScriptedAI::AttackStart(who);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
-        {
-            case EVENT_FIREBALL:
-                DoCastVictim(SPELL_FIREBALL);
-                events.ScheduleEvent(EVENT_FIREBALL, 6s);
-                break;
-            case EVENT_FLAMESTRIKE:
-                DoCastVictim(SPELL_FLAMESTRIKE);
-                events.ScheduleEvent(EVENT_FLAMESTRIKE, 15s);
-                break;
-            case EVENT_FROSTBOLT:
-                if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
-                    DoCast(target, SPELL_FROSTBOLT);
-                events.ScheduleEvent(EVENT_FROSTBOLT, 9s);
-                break;
-            case EVENT_CHAINS_OF_ICE:
-                if (Unit* target = SelectTargetFromPlayerList(100.0f, 0, true))
-                    DoCast(target, SPELL_CHAINS_OF_ICE);
-                events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 12s);
-                break;
-            case EVENT_HALLUCINATION:
-                //DoCastSelf(SPELL_HALLUCINATION);
-                me->SummonCreature(NPC_PHANTOM_HALLUCINATION, *me, TEMPSUMMON_TIMED_DESPAWN, 30000);
-                DoCastSelf(SPELL_HALLUCINATION_CLONE, true);
-                break;
-        }
-
-        DoMeleeAttackIfReady();
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
-        {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetImmuneToAll(false);
-        }
-    }
-};
-
-struct npc_phantom_hallucination : public npc_phantom_mage
-{
-    npc_phantom_hallucination(Creature* creature) : npc_phantom_mage(creature)
-    {
-        numOfUpd = 2;
-    }
-
-    uint8 numOfUpd;
-
-    void JustDied(Unit* /*who*/) override
-    {
-        DoCastAOE(SPELL_HALLUCINATION_2);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (numOfUpd)
-        {
-            if (--numOfUpd == 0)
+            if (a == 1)
+            {
                 me->SetInCombatWithZone();
-            return;
-        }
-
-        npc_phantom_mage::UpdateAI(diff);
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        if (numOfUpd)
-            return;
-
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->IsSummon())
-            me->ToTempSummon()->DespawnOrUnsummon(1ms);
-    }
-};
-
-struct npc_shadowy_mercenary: public ScriptedAI
-{
-    npc_shadowy_mercenary(Creature* creature) : ScriptedAI(creature) {}
-
-    void DoAction(int32 action) override
-    {
-        if (action == 1)
-        {
-            me->SetInCombatWithZone();
-            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
-                AttackStart(target);
-        }
-    }
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_SHADOW_STEP, 4s);
-        events.ScheduleEvent(EVENT_DEADLY_POISON, 6s);
-        events.ScheduleEvent(EVENT_ENVENOMED_DAGGER_THROW, 10s);
-        events.ScheduleEvent(EVENT_KIDNEY_SHOT, 5s);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!urand(0,9))
-            Talk(SAY_WAVE_DEATH);
-    }
-
-    void AttackStart(Unit* who) override
-    {
-        if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-            return;
-        ScriptedAI::AttackStart(who);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
-        {
-            case EVENT_SHADOW_STEP:
-                if (Unit* target = SelectTargetFromPlayerList(100.0f, 0, true))
-                {
-                    DoResetThreatList();
-                    me->AddThreat(target, 5000.0f);
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
                     AttackStart(target);
-                    DoCast(target, SPELL_SHADOW_STEP);
+            }
+        }
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(EVENT_SHADOW_WORD_PAIN, 5s);
+            events.ScheduleEvent(EVENT_CIRCLE_OF_DESTRUCTION, 8s);
+            events.ScheduleEvent(EVENT_COWER_IN_FEAR, 10s);
+            events.ScheduleEvent(EVENT_DARK_MENDING, 8s);
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (!urand(0,9))
+                {
+                    Talk(SAY_WAVE_DEATH);
                 }
-                events.ScheduleEvent(EVENT_SHADOW_STEP, 20s);
-                break;
-            case EVENT_DEADLY_POISON:
-                DoCastVictim(SPELL_DEADLY_POISON);
-                events.ScheduleEvent(EVENT_DEADLY_POISON, 4s);
-                break;
-            case EVENT_ENVENOMED_DAGGER_THROW:
-                if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
-                    DoCast(target, SPELL_ENVENOMED_DAGGER_THROW);
-                events.ScheduleEvent(EVENT_ENVENOMED_DAGGER_THROW, 10s);
-                break;
-            case EVENT_KIDNEY_SHOT:
-                DoCastVictim(SPELL_KIDNEY_SHOT);
-                events.ScheduleEvent(EVENT_KIDNEY_SHOT, 10s);
-                break;
         }
 
-        DoMeleeAttackIfReady();
+        void AttackStart(Unit* who) override
+        {
+            if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_SHADOW_WORD_PAIN:
+                    if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
+                        me->CastSpell(target, SPELL_SHADOW_WORD_PAIN, false);
+                    events.ScheduleEvent(EVENT_SHADOW_WORD_PAIN, 5s);
+                    break;
+                case EVENT_CIRCLE_OF_DESTRUCTION:
+                    if (Unit* target = SelectTargetFromPlayerList(10.0f, 0, true))
+                        me->CastSpell(target, SPELL_CIRCLE_OF_DESTRUCTION, false);
+                    events.ScheduleEvent(EVENT_CIRCLE_OF_DESTRUCTION, 12s);
+                    break;
+                case EVENT_COWER_IN_FEAR:
+                    if (Unit* target = SelectTargetFromPlayerList(20.0f, 0, true))
+                        me->CastSpell(target, SPELL_COWER_IN_FEAR, false);
+                    events.ScheduleEvent(EVENT_COWER_IN_FEAR, 10s);
+                    break;
+                case EVENT_DARK_MENDING:
+                    if (Unit* target = DoSelectLowestHpFriendly(35.0f, DUNGEON_MODE(20000, 35000)))
+                    {
+                        me->CastSpell(target, SPELL_DARK_MENDING, false);
+                        events.ScheduleEvent(EVENT_DARK_MENDING, 6s);
+                    }
+                    else
+                        events.ScheduleEvent(EVENT_DARK_MENDING, 3s);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+            {
+                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetImmuneToAll(false);
+            }
+        }
+    };
+};
+
+class npc_phantom_mage : public CreatureScript
+{
+public:
+    npc_phantom_mage() : CreatureScript("npc_phantom_mage") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_phantom_mageAI>(creature);
     }
 
-    void EnterEvadeMode(EvadeReason why) override
+    struct npc_phantom_mageAI: public ScriptedAI
     {
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+        npc_phantom_mageAI(Creature* c) : ScriptedAI(c) {}
+
+        EventMap events;
+
+        void DoAction(int32 a) override
         {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetImmuneToAll(false);
+            if (a == 1)
+            {
+                me->SetInCombatWithZone();
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
+                    AttackStart(target);
+            }
         }
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(EVENT_FIREBALL, 3s);
+            events.ScheduleEvent(EVENT_FLAMESTRIKE, 6s);
+            events.ScheduleEvent(EVENT_FROSTBOLT, 9s);
+            events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 12s);
+            events.ScheduleEvent(EVENT_HALLUCINATION, 40s);
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (!urand(0,9))
+                {
+                    Talk(SAY_WAVE_DEATH);
+                }
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_FIREBALL:
+                    me->CastSpell(me->GetVictim(), SPELL_FIREBALL, false);
+                    events.ScheduleEvent(EVENT_FIREBALL, 6s);
+                    break;
+                case EVENT_FLAMESTRIKE:
+                    me->CastSpell(me->GetVictim(), SPELL_FLAMESTRIKE, false);
+                    events.ScheduleEvent(EVENT_FLAMESTRIKE, 15s);
+                    break;
+                case EVENT_FROSTBOLT:
+                    if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
+                        me->CastSpell(target, SPELL_FROSTBOLT, false);
+                    events.ScheduleEvent(EVENT_FROSTBOLT, 9s);
+                    break;
+                case EVENT_CHAINS_OF_ICE:
+                    if (Unit* target = SelectTargetFromPlayerList(100.0f, 0, true))
+                        me->CastSpell(target, SPELL_CHAINS_OF_ICE, false);
+                    events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 12s);
+                    break;
+                case EVENT_HALLUCINATION:
+                    //me->CastSpell(me, SPELL_HALLUCINATION, false);
+                    me->SummonCreature(NPC_PHANTOM_HALLUCINATION, *me, TEMPSUMMON_TIMED_DESPAWN, 30000);
+                    me->CastSpell(me, SPELL_HALLUCINATION + 1, true);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+            {
+                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetImmuneToAll(false);
+            }
+        }
+    };
+};
+
+class npc_phantom_hallucination : public CreatureScript
+{
+public:
+    npc_phantom_hallucination() : CreatureScript("npc_phantom_hallucination") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_phantom_hallucinationAI>(creature);
+    }
+
+    struct npc_phantom_hallucinationAI : public npc_phantom_mage::npc_phantom_mageAI
+    {
+        npc_phantom_hallucinationAI(Creature* c) : npc_phantom_mage::npc_phantom_mageAI(c)
+        {
+            numOfUpd = 2;
+        }
+
+        uint8 numOfUpd;
+
+        void JustDied(Unit* /*who*/) override
+        {
+            me->CastSpell((Unit*)nullptr, SPELL_HALLUCINATION_2, false);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (numOfUpd)
+            {
+                if (--numOfUpd == 0)
+                    me->SetInCombatWithZone();
+                return;
+            }
+
+            npc_phantom_mageAI::UpdateAI(diff);
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            if (numOfUpd)
+                return;
+
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->IsSummon())
+                me->ToTempSummon()->DespawnOrUnsummon(1ms);
+        }
+    };
+};
+
+class npc_shadowy_mercenary : public CreatureScript
+{
+public:
+    npc_shadowy_mercenary() : CreatureScript("npc_shadowy_mercenary") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_shadowy_mercenaryAI>(creature);
+    }
+
+    struct npc_shadowy_mercenaryAI: public ScriptedAI
+    {
+        npc_shadowy_mercenaryAI(Creature* c) : ScriptedAI(c) {}
+
+        EventMap events;
+
+        void DoAction(int32 a) override
+        {
+            if (a == 1)
+            {
+                me->SetInCombatWithZone();
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
+                    AttackStart(target);
+            }
+        }
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(EVENT_SHADOW_STEP, 4s);
+            events.ScheduleEvent(EVENT_DEADLY_POISON, 6s);
+            events.ScheduleEvent(EVENT_ENVENOMED_DAGGER_THROW, 10s);
+            events.ScheduleEvent(EVENT_KIDNEY_SHOT, 5s);
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (!urand(0,9))
+                {
+                    Talk(SAY_WAVE_DEATH);
+                }
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_SHADOW_STEP:
+                    if (Unit* target = SelectTargetFromPlayerList(100.0f, 0, true))
+                    {
+                        DoResetThreatList();
+                        me->AddThreat(target, 5000.0f);
+                        AttackStart(target);
+                        me->CastSpell(target, SPELL_SHADOW_STEP, false);
+                    }
+                    events.ScheduleEvent(EVENT_SHADOW_STEP, 20s);
+                    break;
+                case EVENT_DEADLY_POISON:
+                    me->CastSpell(me->GetVictim(), SPELL_DEADLY_POISON, false);
+                    events.ScheduleEvent(EVENT_DEADLY_POISON, 4s);
+                    break;
+                case EVENT_ENVENOMED_DAGGER_THROW:
+                    if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
+                        me->CastSpell(target, SPELL_ENVENOMED_DAGGER_THROW, false);
+                    events.ScheduleEvent(EVENT_ENVENOMED_DAGGER_THROW, 10s);
+                    break;
+                case EVENT_KIDNEY_SHOT:
+                    me->CastSpell(me->GetVictim(), SPELL_KIDNEY_SHOT, false);
+                    events.ScheduleEvent(EVENT_KIDNEY_SHOT, 10s);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+            {
+                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetImmuneToAll(false);
+            }
+        }
+    };
+};
+
+class npc_spectral_footman : public CreatureScript
+{
+public:
+    npc_spectral_footman() : CreatureScript("npc_spectral_footman") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_spectral_footmanAI>(creature);
+    }
+
+    struct npc_spectral_footmanAI: public ScriptedAI
+    {
+        npc_spectral_footmanAI(Creature* c) : ScriptedAI(c) {}
+
+        EventMap events;
+
+        void DoAction(int32 a) override
+        {
+            if (a == 1)
+            {
+                me->SetInCombatWithZone();
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
+                    AttackStart(target);
+            }
+        }
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(EVENT_SPECTRAL_STRIKE, 5s);
+            events.ScheduleEvent(EVENT_SHIELD_BASH, 6s);
+            events.ScheduleEvent(EVENT_TORTURED_ENRAGE, 15s);
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (!urand(0,9))
+                {
+                    Talk(SAY_WAVE_DEATH);
+                }
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_SPECTRAL_STRIKE:
+                    me->CastSpell(me->GetVictim(), SPELL_SPECTRAL_STRIKE, false);
+                    events.ScheduleEvent(EVENT_SPECTRAL_STRIKE, 5s);
+                    break;
+                case EVENT_SHIELD_BASH:
+                    me->CastSpell(me->GetVictim(), SPELL_SHIELD_BASH, false);
+                    events.ScheduleEvent(EVENT_SHIELD_BASH, 6s);
+                    break;
+                case EVENT_TORTURED_ENRAGE:
+                    me->CastSpell(me, SPELL_TORTURED_ENRAGE, false);
+                    events.ScheduleEvent(EVENT_TORTURED_ENRAGE, 15s);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+            {
+                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetImmuneToAll(false);
+            }
+        }
+    };
+};
+
+class npc_tortured_rifleman : public CreatureScript
+{
+public:
+    npc_tortured_rifleman() : CreatureScript("npc_tortured_rifleman") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_tortured_riflemanAI>(creature);
+    }
+
+    struct npc_tortured_riflemanAI  : public ScriptedAI
+    {
+        npc_tortured_riflemanAI(Creature* c) : ScriptedAI(c) {}
+
+        EventMap events;
+
+        void DoAction(int32 a) override
+        {
+            if (a == 1)
+            {
+                me->SetInCombatWithZone();
+                if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
+                    AttackStart(target);
+            }
+        }
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(EVENT_CURSED_ARROW, 10s);
+            events.ScheduleEvent(EVENT_FROST_TRAP, 15s);
+            events.ScheduleEvent(EVENT_ICE_SHOT, 15s);
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            if (!urand(0,9))
+                {
+                    Talk(SAY_WAVE_DEATH);
+                }
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
+                return;
+            ScriptedAI::AttackStart(who);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_CURSED_ARROW:
+                    me->CastSpell(me->GetVictim(), SPELL_CURSED_ARROW, false);
+                    events.ScheduleEvent(EVENT_CURSED_ARROW, 10s);
+                    break;
+                case EVENT_FROST_TRAP:
+                    me->CastSpell((Unit*)nullptr, SPELL_FROST_TRAP, false);
+                    events.ScheduleEvent(EVENT_FROST_TRAP, 30s);
+                    break;
+                case EVENT_ICE_SHOT:
+                    if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
+                        me->CastSpell(target, SPELL_ICE_SHOT, false);
+                    events.ScheduleEvent(EVENT_ICE_SHOT, 8s);
+                    break;
+            }
+
+            DoSpellAttackIfReady(SPELL_SHOOT);
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            ScriptedAI::EnterEvadeMode(why);
+            if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+            {
+                me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                me->SetImmuneToAll(false);
+            }
+        }
+    };
+};
+
+class boss_frostsworn_general : public CreatureScript
+{
+public:
+    boss_frostsworn_general() : CreatureScript("boss_frostsworn_general") { }
+
+    struct boss_frostsworn_generalAI : public ScriptedAI
+    {
+        boss_frostsworn_generalAI(Creature* creature) : ScriptedAI(creature)
+        {
+            pInstance = creature->GetInstanceScript();
+        }
+
+        InstanceScript* pInstance;
+        EventMap events;
+
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            Talk(SAY_FROSTSWORN_GENERAL_AGGRO);
+            events.ScheduleEvent(EVENT_ACTIVATE_REFLECTIONS, 8s);
+            events.ScheduleEvent(EVENT_THROW_SHIELD, 6s);
+            pInstance->SetData(ACTION_SPIRITUAL_REFLECTIONS_COPY, 1);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            Position p = me->GetHomePosition();
+            if (me->GetExactDist(&p) > 30.0f)
+            {
+                EnterEvadeMode(EVADE_REASON_OTHER);
+                return;
+            }
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_ACTIVATE_REFLECTIONS:
+                    me->CastSpell((Unit*)nullptr, SPELL_SUMMON_REFLECTIONS_DUMMY, false);
+                    pInstance->SetData(ACTION_SPIRITUAL_REFLECTIONS_ACTIVATE, 1);
+                    break;
+                case EVENT_THROW_SHIELD:
+                    if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
+                        me->CastSpell(target, SPELL_THROW_SHIELD, false);
+                    events.ScheduleEvent(EVENT_THROW_SHIELD, 10s);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            Talk(SAY_FROSTSWORN_GENERAL_DEATH);
+            if (pInstance)
+                pInstance->SetData(DATA_FROSTSWORN_GENERAL, DONE);
+        }
+
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            pInstance->SetData(ACTION_SPIRITUAL_REFLECTIONS_HIDE, 1);
+            ScriptedAI::EnterEvadeMode(why);
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<boss_frostsworn_generalAI>(creature);
     }
 };
 
-struct npc_spectral_footman: public ScriptedAI
+class npc_hor_spiritual_reflection : public CreatureScript
 {
-    npc_spectral_footman(Creature* creature) : ScriptedAI(creature) {}
+public:
+    npc_hor_spiritual_reflection() : CreatureScript("npc_hor_spiritual_reflection") { }
 
-    void DoAction(int32 action) override
+    struct npc_hor_spiritual_reflectionAI : public ScriptedAI
     {
-        if (action == 1)
+        npc_hor_spiritual_reflectionAI(Creature* creature) : ScriptedAI(creature)
         {
-            me->SetInCombatWithZone();
-            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
-                AttackStart(target);
-        }
-    }
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_SPECTRAL_STRIKE, 5s);
-        events.ScheduleEvent(EVENT_SHIELD_BASH, 6s);
-        events.ScheduleEvent(EVENT_TORTURED_ENRAGE, 15s);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!urand(0,9))
-            Talk(SAY_WAVE_DEATH);
-    }
-
-    void AttackStart(Unit* who) override
-    {
-        if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-            return;
-        ScriptedAI::AttackStart(who);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
-        {
-            case EVENT_SPECTRAL_STRIKE:
-                DoCastVictim(SPELL_SPECTRAL_STRIKE);
-                events.ScheduleEvent(EVENT_SPECTRAL_STRIKE, 5s);
-                break;
-            case EVENT_SHIELD_BASH:
-                DoCastVictim(SPELL_SHIELD_BASH);
-                events.ScheduleEvent(EVENT_SHIELD_BASH, 6s);
-                break;
-            case EVENT_TORTURED_ENRAGE:
-                DoCastSelf(SPELL_TORTURED_ENRAGE);
-                events.ScheduleEvent(EVENT_TORTURED_ENRAGE, 15s);
-                break;
         }
 
-        DoMeleeAttackIfReady();
-    }
+        EventMap events;
 
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+        void Reset() override
         {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetImmuneToAll(false);
-        }
-    }
-};
-
-struct npc_tortured_rifleman  : public ScriptedAI
-{
-    npc_tortured_rifleman(Creature* creature) : ScriptedAI(creature) {}
-
-    void DoAction(int32 action) override
-    {
-        if (action == 1)
-        {
-            me->SetInCombatWithZone();
-            if (Unit* target = SelectTarget(SelectTargetMethod::MaxDistance, 0, 0.0f, true))
-                AttackStart(target);
-        }
-    }
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_CURSED_ARROW, 10s);
-        events.ScheduleEvent(EVENT_FROST_TRAP, 15s);
-        events.ScheduleEvent(EVENT_ICE_SHOT, 15s);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (!urand(0,9))
-            Talk(SAY_WAVE_DEATH);
-    }
-
-    void AttackStart(Unit* who) override
-    {
-        if (!me->IsVisible() || me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-            return;
-        ScriptedAI::AttackStart(who);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
-        {
-            case EVENT_CURSED_ARROW:
-                DoCastVictim(SPELL_CURSED_ARROW);
-                events.ScheduleEvent(EVENT_CURSED_ARROW, 10s);
-                break;
-            case EVENT_FROST_TRAP:
-                DoCastAOE(SPELL_FROST_TRAP);
-                events.ScheduleEvent(EVENT_FROST_TRAP, 30s);
-                break;
-            case EVENT_ICE_SHOT:
-                if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
-                    DoCast(target, SPELL_ICE_SHOT);
-                events.ScheduleEvent(EVENT_ICE_SHOT, 8s);
-                break;
+            events.Reset();
         }
 
-        DoSpellAttackIfReady(SPELL_SHOOT);
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        ScriptedAI::EnterEvadeMode(why);
-        if (me->GetInstanceScript()->GetData(DATA_WAVE_NUMBER))
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-            me->SetImmuneToAll(false);
-        }
-    }
-};
-
-struct boss_frostsworn_general : public ScriptedAI
-{
-    boss_frostsworn_general(Creature* creature) : ScriptedAI(creature)
-    {
-        instance = creature->GetInstanceScript();
-    }
-
-    InstanceScript* instance;
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        Talk(SAY_FROSTSWORN_GENERAL_AGGRO);
-        events.ScheduleEvent(EVENT_ACTIVATE_REFLECTIONS, 8s);
-        events.ScheduleEvent(EVENT_THROW_SHIELD, 6s);
-        instance->SetData(ACTION_SPIRITUAL_REFLECTIONS_COPY, 1);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        Position p = me->GetHomePosition();
-        if (me->GetExactDist(&p) > 30.0f)
-        {
-            EnterEvadeMode(EVADE_REASON_OTHER);
-            return;
+            events.ScheduleEvent(EVENT_BALEFUL_STRIKE, 4s, 7s);
         }
 
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        switch (events.ExecuteEvent())
+        void UpdateAI(uint32 diff) override
         {
-            case EVENT_ACTIVATE_REFLECTIONS:
-                DoCastAOE(SPELL_SUMMON_REFLECTIONS_DUMMY);
-                instance->SetData(ACTION_SPIRITUAL_REFLECTIONS_ACTIVATE, 1);
-                break;
-            case EVENT_THROW_SHIELD:
-                if (Unit* target = SelectTargetFromPlayerList(40.0f, 0, true))
-                    DoCast(target, SPELL_THROW_SHIELD);
-                events.ScheduleEvent(EVENT_THROW_SHIELD, 10s);
-                break;
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_BALEFUL_STRIKE:
+                    me->CastSpell(me->GetVictim(), SPELL_BALEFUL_STRIKE, false);
+                    events.ScheduleEvent(EVENT_BALEFUL_STRIKE, 4s, 7s);
+                    break;
+            }
+
+            DoMeleeAttackIfReady();
         }
 
-        DoMeleeAttackIfReady();
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        Talk(SAY_FROSTSWORN_GENERAL_DEATH);
-        if (instance)
-            instance->SetData(DATA_FROSTSWORN_GENERAL, DONE);
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        instance->SetData(ACTION_SPIRITUAL_REFLECTIONS_HIDE, 1);
-        ScriptedAI::EnterEvadeMode(why);
-    }
-};
-
-struct npc_hor_spiritual_reflection : public ScriptedAI
-{
-    npc_hor_spiritual_reflection(Creature* creature) : ScriptedAI(creature) {}
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(EVENT_BALEFUL_STRIKE, 4s, 7s);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        switch (events.ExecuteEvent())
+        void JustDied(Unit* /*killer*/) override
         {
-            case EVENT_BALEFUL_STRIKE:
-                DoCastVictim(SPELL_BALEFUL_STRIKE);
-                events.ScheduleEvent(EVENT_BALEFUL_STRIKE, 4s, 7s);
-                break;
+            me->CastSpell((Unit*)nullptr, SPELL_SPIRIT_BURST, false);
         }
 
-        DoMeleeAttackIfReady();
-    }
+        void EnterEvadeMode(EvadeReason why) override
+        {
+            me->UpdatePosition(me->GetHomePosition(), true);
+            ScriptedAI::EnterEvadeMode(why);
+            me->SetVisible(false);
+        }
+    };
 
-    void JustDied(Unit* /*killer*/) override
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        DoCastAOE(SPELL_SPIRIT_BURST);
-    }
-
-    void EnterEvadeMode(EvadeReason why) override
-    {
-        me->UpdatePosition(me->GetHomePosition(), true);
-        ScriptedAI::EnterEvadeMode(why);
-        me->SetVisible(false);
+        return GetHallsOfReflectionAI<npc_hor_spiritual_reflectionAI>(creature);
     }
 };
 
@@ -1463,11 +1604,14 @@ public:
 
     bool OnTrigger(Player* player, const AreaTrigger* /*at*/) override
     {
+        if (player->IsGameMaster())
+            return false;
+
         InstanceScript* inst = player->GetInstanceScript();
         if (!inst)
             return false;
 
-        if (inst->GetPersistentData(PERSISTENT_DATA_FROSTSWORN_GENERAL) && !inst->GetPersistentData(PERSISTENT_DATA_LK_INTRO))
+        if (inst->GetData(DATA_FROSTSWORN_GENERAL) && !inst->GetData(DATA_LK_INTRO))
             inst->SetData(DATA_LK_INTRO, DONE);
 
         return false;
@@ -1501,244 +1645,256 @@ enum eFightEvents
     EVENT_SAY_OPENING,
 };
 
-struct npc_hor_lich_king : public NullCreatureAI
+class npc_hor_lich_king : public CreatureScript
 {
-    npc_hor_lich_king(Creature* creature) : NullCreatureAI(creature), summons(me)
+public:
+    npc_hor_lich_king() : CreatureScript("npc_hor_lich_king") { }
+
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        instance = me->GetInstanceScript();
-        if (!instance)
-            me->IsAIEnabled = false;
+        return GetHallsOfReflectionAI<npc_hor_lich_kingAI>(creature);
     }
 
-    InstanceScript* instance;
-    EventMap events;
-    SummonList summons;
-    uint8 currentWall;
-    uint8 summonsCount;
-    uint8 div2;
-
-    void Reset() override
+    struct npc_hor_lich_kingAI : public NullCreatureAI
     {
-        currentWall = 0;
-        summonsCount = 0;
-        div2 = 0;
-        events.Reset();
-        events.RescheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
-    }
-    void DoAction(int32 action) override
-    {
-        if (action == ACTION_START_LK_FIGHT_REAL)
-            events.ScheduleEvent(EVENT_LK_START_FOLLOWING, 1500ms);
-    }
-
-    void WallCompleted()
-    {
-        ++currentWall;
-        instance->SetData(ACTION_DELETE_ICE_WALL, 1);
-        if (currentWall <= 3)
+        npc_hor_lich_kingAI(Creature* creature) : NullCreatureAI(creature), summons(me)
         {
-            events.ScheduleEvent(EVENT_LK_SUMMON_NEXT_ICE_WALL, 1s);
-            events.ScheduleEvent(EVENT_LK_SUMMON, currentWall == 3 ? 11s : 7500ms);
+            pInstance = me->GetInstanceScript();
+            if (!pInstance)
+                me->IsAIEnabled = false;
         }
-        else
-            me->RemoveAura(SPELL_REMORSELESS_WINTER);
-        if (Creature* c = instance->GetCreature(NPC_SYLVANAS_PART2))
-            c->AI()->DoAction(ACTION_INFORM_WALL_DESTROYED);
-    }
 
-    void MovementInform(uint32 type, uint32  /*id*/) override
-    {
-        // Xinef: dont use 0, it is no longer the last point
-        // Xinef: if type is escort and spline is finalized, it means that we reached last point from the path
-        if (type == ESCORT_MOTION_TYPE && me->movespline->Finalized())
+        InstanceScript* pInstance;
+        EventMap events;
+        SummonList summons;
+        uint8 currentWall;
+        uint8 summonsCount;
+        uint8 div2;
+
+        void Reset() override
         {
-            if (currentWall == 0)
+            currentWall = 0;
+            summonsCount = 0;
+            div2 = 0;
+            events.Reset();
+            events.RescheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
+        }
+        void DoAction(int32 a) override
+        {
+            if (a == ACTION_START_LK_FIGHT_REAL)
+                events.ScheduleEvent(EVENT_LK_START_FOLLOWING, 1500ms);
+        }
+
+        void WallCompleted()
+        {
+            ++currentWall;
+            pInstance->SetData(ACTION_DELETE_ICE_WALL, 1);
+            if (currentWall <= 3)
             {
-                Talk(SAY_LK_IW_1);
-                me->SetOrientation(4.15f);
-                if (Creature* icewall = instance->instance->GetCreature(instance->GetGuidData(NPC_ICE_WALL_TARGET)))
+                events.ScheduleEvent(EVENT_LK_SUMMON_NEXT_ICE_WALL, 1s);
+                events.ScheduleEvent(EVENT_LK_SUMMON, currentWall == 3 ? 11s : 7500ms);
+            }
+            else
+                me->RemoveAura(SPELL_REMORSELESS_WINTER);
+            if (Creature* c = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_SYLVANAS_PART2)))
+                c->AI()->DoAction(ACTION_INFORM_WALL_DESTROYED);
+        }
+
+        void MovementInform(uint32 type, uint32  /*id*/) override
+        {
+            // Xinef: dont use 0, it is no longer the last point
+            // Xinef: if type is escort and spline is finalized, it means that we reached last point from the path
+            if (type == ESCORT_MOTION_TYPE && me->movespline->Finalized())
+            {
+                if (currentWall == 0)
                 {
-                    me->SetFacingToObject(icewall);
-                    me->CastSpell(icewall, SPELL_SUMMON_ICE_WALL);
-                    events.ScheduleEvent(EVENT_LK_REMORSELESS_WINTER, 4s);
+                    Talk(SAY_LK_IW_1);
+                    me->SetOrientation(4.15f);
+                    if (Creature* icewall = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_ICE_WALL_TARGET)))
+                    {
+                        me->SetFacingToObject(icewall);
+                        me->CastSpell(icewall, SPELL_SUMMON_ICE_WALL, false);
+                        events.ScheduleEvent(EVENT_LK_REMORSELESS_WINTER, 4s);
+                    }
+                }
+                else if (currentWall == 4)
+                {
+                    Talk(SAY_LK_NOWHERE_TO_RUN);
+                    pInstance->SetData(DATA_LICH_KING, DONE);
                 }
             }
-            else if (currentWall == 4)
+        }
+
+        void JustSummoned(Creature* s) override
+        {
+
+            ++summonsCount;
+            summons.Summon(s);
+            s->SetHomePosition(PathWaypoints[WP_STOP[currentWall + 1]]);
+            s->GetMotionMaster()->MovePoint(0, PathWaypoints[WP_STOP[currentWall + 1]]);
+            s->SetInCombatWithZone();
+            if (Unit* target = s->SelectNearestPlayer(350.0f))
             {
-                Talk(SAY_LK_NOWHERE_TO_RUN);
-                instance->SetBossState(DATA_LICH_KING, DONE);
+                s->AddThreat(target, 1000.0f);
+                s->AI()->AttackStart(target);
             }
+            s->SetHomePosition(PathWaypoints[WP_STOP[currentWall + 1]]);
         }
-    }
 
-    void JustSummoned(Creature* s) override
-    {
-        ++summonsCount;
-        summons.Summon(s);
-        s->SetHomePosition(PathWaypoints[WP_STOP[currentWall + 1]]);
-        s->GetMotionMaster()->MovePoint(0, PathWaypoints[WP_STOP[currentWall + 1]]);
-        s->SetInCombatWithZone();
-        if (Unit* target = s->SelectNearestPlayer(350.0f))
+        void SummonedCreatureDies(Creature* /*summon*/, Unit* /*killer*/) override
         {
-            s->AddThreat(target, 1000.0f);
-            s->AI()->AttackStart(target);
+            if (!summonsCount)
+                return;
+            if (--summonsCount == 0)
+                WallCompleted();
         }
-        s->SetHomePosition(PathWaypoints[WP_STOP[currentWall + 1]]);
-    }
 
-    void SummonedCreatureDies(Creature* /*summon*/, Unit* /*killer*/) override
-    {
-        if (!summonsCount)
-            return;
-        if (--summonsCount == 0)
-            WallCompleted();
-    }
-
-    void SummonedCreatureDespawn(Creature* s) override
-    {
-        summons.Despawn(s);
-    }
-
-    void SpellHitTarget(Unit* target, SpellInfo const* spell) override
-    {
-        if (target && target->IsAlive() && spell->Id == SPELL_LICH_KING_ZAP_PLAYER)
-            Unit::DealDamage(me, target, 10000);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (me->HealthBelowPct(70))
-            me->SetHealth(me->GetMaxHealth() * 3 / 4);
-
-        events.Update(diff);
-
-        if (me->IsNonMeleeSpellCast(false, true, true))
-            return;
-
-        switch (events.ExecuteEvent())
+        void SummonedCreatureDespawn(Creature* s) override
         {
-            case EVENT_LK_CHECK_COMBAT:
-                if (me->isActiveObject()) // during fight
-                {
-                    if (Creature* leader = instance->GetCreature(NPC_SYLVANAS_PART2))
-                        if (leader->IsAlive() && leader->GetPositionX() < 5575.0f && me->GetExactDist2d(leader) <= 12.5f && !leader->HasAura(SPELL_HARVEST_SOUL) && me->HasAura(SPELL_REMORSELESS_WINTER))
-                        {
-                            me->GetMotionMaster()->MovementExpired();
-                            me->StopMoving();
-                            summonsCount = 255;
-                            leader->InterruptNonMeleeSpells(true);
-                            me->CastSpell(leader, SPELL_HARVEST_SOUL);
-                            events.ScheduleEvent(EVENT_LK_KILL_LEADER, 3s);
-                            events.ScheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
-                            break;
-                        }
-                    if (instance->instance->HavePlayers())
+            summons.Despawn(s);
+        }
+
+        void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+        {
+            if (target && target->IsAlive() && spell->Id == SPELL_LICH_KING_ZAP_PLAYER)
+                Unit::DealDamage(me, target, 10000);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (me->HealthBelowPct(70))
+                me->SetHealth(me->GetMaxHealth() * 3 / 4);
+
+            events.Update(diff);
+
+            if (me->IsNonMeleeSpellCast(false, true, true))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case EVENT_LK_CHECK_COMBAT:
+                    if (me->isActiveObject()) // during fight
                     {
-                        me->SetInCombatWithZone();
-                        ++div2;
-                        if (div2 > 1)
-                        {
-                            div2 = 0;
-                            if (me->HasAura(SPELL_REMORSELESS_WINTER)) // prevent going behind him during fight
+                        if (Creature* leader = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_SYLVANAS_PART2)))
+                            if (leader->IsAlive() && leader->GetPositionX() < 5575.0f && me->GetExactDist2d(leader) <= 12.5f && !leader->HasAura(SPELL_HARVEST_SOUL) && me->HasAura(SPELL_REMORSELESS_WINTER))
                             {
-                                Map::PlayerList const& pl = instance->instance->GetPlayers();
-                                for (Map::PlayerList::const_iterator itr = pl.begin(); itr != pl.end(); ++itr)
-                                    if (Player* p = itr->GetSource())
+                                me->GetMotionMaster()->MovementExpired();
+                                me->StopMoving();
+                                summonsCount = 255;
+                                leader->InterruptNonMeleeSpells(true);
+                                me->CastSpell(leader, SPELL_HARVEST_SOUL, false);
+                                events.ScheduleEvent(EVENT_LK_KILL_LEADER, 3s);
+                                events.ScheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
+                                break;
+                            }
+                        if (pInstance->instance->HavePlayers())
+                        {
+                            me->SetInCombatWithZone();
+                            ++div2;
+                            if (div2 > 1)
+                            {
+                                div2 = 0;
+                                if (me->HasAura(SPELL_REMORSELESS_WINTER)) // prevent going behind him during fight
+                                {
+                                    pInstance->instance->DoForAllPlayers([&](Player* p)
+                                    {
                                         if (!p->IsGameMaster() && p->IsAlive() && (p->GetPositionX() - me->GetPositionX() + p->GetPositionY() - me->GetPositionY()) > 20.0f)
                                             me->CastSpell(p, SPELL_LICH_KING_ZAP_PLAYER, true);
+                                    });
+                                }
                             }
                         }
+                        else
+                        {
+                            summons.DespawnAll();
+                            pInstance->SetData(ACTION_STOP_LK_FIGHT, 1);
+                        }
                     }
-                    else
+                    events.ScheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
+                    break;
+                case EVENT_LK_KILL_LEADER:
+                    if (Creature* leader = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_SYLVANAS_PART2)))
                     {
-                        summons.DespawnAll();
-                        instance->SetData(ACTION_STOP_LK_FIGHT, 1);
+                        leader->CastSpell(leader, SPELL_HOR_SUICIDE, true);
+                        Unit::Kill(me, leader);
+                        me->InterruptNonMeleeSpells(true);
+                        me->CastSpell((Unit*)nullptr, SPELL_FURY_OF_FROSTMOURNE, false);
                     }
-                }
-                events.ScheduleEvent(EVENT_LK_CHECK_COMBAT, 1s);
-                break;
-            case EVENT_LK_KILL_LEADER:
-                if (Creature* leader = instance->GetCreature(NPC_SYLVANAS_PART2))
-                {
-                    leader->CastSpell(leader, SPELL_HOR_SUICIDE, true);
-                    Unit::Kill(me, leader);
-                    me->InterruptNonMeleeSpells(true);
-                    DoCastAOE(SPELL_FURY_OF_FROSTMOURNE);
-                }
-                break;
-            case EVENT_LK_START_FOLLOWING:
-                {
-                    me->SetSpeed(MOVE_RUN, 9.0f / 7.0f);
-                    Movement::PointsArray path;
-                    path.emplace_back(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
-                    for (uint8 i = 0; i <= 2; ++i)
-                        path.emplace_back(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ());
-                    me->GetMotionMaster()->MoveSplinePath(&path);
-                }
-                break;
-            case EVENT_LK_REMORSELESS_WINTER:
-                {
-                    me->SetSpeed(MOVE_RUN, me->GetCreatureTemplate()->speed_run);
-                    Talk(SAY_LK_WINTER);
-                    DoCastSelf(SPELL_REMORSELESS_WINTER, true);
-                    Movement::PointsArray path;
-                    path.emplace_back(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
-                    for (uint8 i = 3; i < PATH_WP_COUNT - 1; ++i)
-                        path.emplace_back(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ());
-                    me->GetMotionMaster()->MoveSplinePath(&path);
-                    me->GetMotionMaster()->propagateSpeedChange();
-                    events.ScheduleEvent(EVENT_LK_SUMMON, 1s);
-                }
-                break;
-            case EVENT_LK_SUMMON:
-                switch (currentWall)
-                {
-                    case 0:
-                        events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 0ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4s);
-                        break;
-                    case 1:
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 100ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4s);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5100ms);
-                        break;
-                    case 2:
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 100ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 4s);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4100ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5200ms);
-                        break;
-                    case 3:
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 100ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 1200ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5300ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 6400ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 12s + 500ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 16s + 500ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 16s + 600ms);
-                        events.ScheduleEvent(EVENT_LK_SUMMON_LA, 17s + 700ms);
-                        break;
-                }
-                break;
-            case EVENT_LK_SUMMON_GHOULS:
-                DoCastAOE(SPELL_SUMMON_RAGING_GHOULS);
-                break;
-            case EVENT_LK_SUMMON_RWD:
-                DoCastAOE(SPELL_SUMMON_RISEN_WITCH_DOCTOR);
-                break;
-            case EVENT_LK_SUMMON_LA:
-                DoCastAOE(SPELL_SUMMON_LUMBERING_ABOMINATION);
-                break;
-            case EVENT_LK_SUMMON_NEXT_ICE_WALL:
-                Talk(SAY_LK_IW_1 + currentWall);
-                if (Creature* c = instance->instance->GetCreature(instance->GetGuidData(NPC_ICE_WALL_TARGET + currentWall)))
-                    me->CastSpell(c, SPELL_SUMMON_ICE_WALL);
-                break;
+                    break;
+                case EVENT_LK_START_FOLLOWING:
+                    {
+                        me->SetSpeed(MOVE_RUN, 9.0f / 7.0f);
+                        Movement::PointsArray path;
+                        path.push_back(G3D::Vector3(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()));
+                        for (uint8 i = 0; i <= 2; ++i)
+                            path.push_back(G3D::Vector3(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ()));
+                        me->GetMotionMaster()->MoveSplinePath(&path);
+                    }
+                    break;
+                case EVENT_LK_REMORSELESS_WINTER:
+                    {
+                        me->SetSpeed(MOVE_RUN, me->GetCreatureTemplate()->speed_run);
+                        Talk(SAY_LK_WINTER);
+                        me->CastSpell(me, SPELL_REMORSELESS_WINTER, true);
+                        Movement::PointsArray path;
+                        path.push_back(G3D::Vector3(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()));
+                        for (uint8 i = 3; i < PATH_WP_COUNT - 1; ++i)
+                            path.push_back(G3D::Vector3(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ()));
+                        me->GetMotionMaster()->MoveSplinePath(&path);
+                        me->GetMotionMaster()->propagateSpeedChange();
+                        events.ScheduleEvent(EVENT_LK_SUMMON, 1s);
+                    }
+                    break;
+                case EVENT_LK_SUMMON:
+                    switch (currentWall)
+                    {
+                        case 0:
+                            events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 0ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4s);
+                            break;
+                        case 1:
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 100ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4s);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5100ms);
+                            break;
+                        case 2:
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 100ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 4s);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 4100ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5200ms);
+                            break;
+                        case 3:
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 0ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 100ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 1200ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 5300ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 6400ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_GHOULS, 12s + 500ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 16s + 500ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_RWD, 16s + 600ms);
+                            events.ScheduleEvent(EVENT_LK_SUMMON_LA, 17s + 700ms);
+                            break;
+                    }
+                    break;
+                case EVENT_LK_SUMMON_GHOULS:
+                    me->CastSpell((Unit*)nullptr, SPELL_SUMMON_RAGING_GHOULS, false);
+                    break;
+                case EVENT_LK_SUMMON_RWD:
+                    me->CastSpell((Unit*)nullptr, SPELL_SUMMON_RISEN_WITCH_DOCTOR, false);
+                    break;
+                case EVENT_LK_SUMMON_LA:
+                    me->CastSpell((Unit*)nullptr, SPELL_SUMMON_LUMBERING_ABOMINATION, false);
+                    break;
+                case EVENT_LK_SUMMON_NEXT_ICE_WALL:
+                    Talk(SAY_LK_IW_1 + currentWall);
+                    if (Creature* c = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_ICE_WALL_TARGET + currentWall)))
+                        me->CastSpell(c, SPELL_SUMMON_ICE_WALL, false);
+                    break;
+            }
         }
-    }
+    };
 };
 
 class npc_hor_leader_second : public CreatureScript
@@ -1753,8 +1909,8 @@ public:
 
         ClearGossipMenuFor(player);
 
-        if (InstanceScript* instance = creature->GetInstanceScript())
-            if (instance->GetBossState(DATA_LICH_KING) != DONE)
+        if (InstanceScript* pInstance = creature->GetInstanceScript())
+            if (!pInstance->GetData(DATA_LICH_KING))
             {
                 creature->RemoveNpcFlag(UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_QUESTGIVER);
                 creature->AI()->DoAction(ACTION_START_LK_FIGHT_REAL);
@@ -1773,13 +1929,13 @@ public:
     {
         npc_hor_leader_secondAI(Creature* creature) : NullCreatureAI(creature)
         {
-            instance = me->GetInstanceScript();
-            if (!instance)
+            pInstance = me->GetInstanceScript();
+            if (!pInstance)
                 me->IsAIEnabled = false;
 
         }
 
-        InstanceScript* instance;
+        InstanceScript* pInstance;
         EventMap events;
         uint8 currentStopPoint;
 
@@ -1824,9 +1980,9 @@ public:
             ++currentStopPoint;
             me->SetWalk(false);
             Movement::PointsArray path;
-            path.emplace_back(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ());
+            path.push_back(G3D::Vector3(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()));
             for (uint8 i = WP_STOP[currentStopPoint - 1] + (currentStopPoint == 1 ? 0 : 1); i <= WP_STOP[currentStopPoint]; ++i)
-                path.emplace_back(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ());
+                path.push_back(G3D::Vector3(PathWaypoints[i].GetPositionX(), PathWaypoints[i].GetPositionY(), PathWaypoints[i].GetPositionZ()));
             me->GetMotionMaster()->MoveSplinePath(&path, FORCED_MOVEMENT_RUN);
         }
 
@@ -1842,60 +1998,66 @@ public:
             switch (events.ExecuteEvent())
             {
                 case EVENT_LK_SAY_AGGRO:
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
                     {
-                        me->Attack(lichKing, true),
-                        lichKing->AI()->Talk(me->GetEntry() == NPC_JAINA_PART2 ? SAY_LK_AGGRO_ALLY : SAY_LK_AGGRO_HORDE);
+                        me->Attack(lkboss, true),
+                        lkboss->AI()->Talk(me->GetEntry() == NPC_JAINA_PART2 ? SAY_LK_AGGRO_ALLY : SAY_LK_AGGRO_HORDE);
                     }
                     break;
                 case EVENT_LK_BATTLE_1:
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
-                        lichKing->CastSpell(lichKing, SPELL_SOUL_REAPER);
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
+                    {
+                        lkboss->CastSpell(lkboss, SPELL_SOUL_REAPER, false);
+                    }
                     break;
                 case EVENT_LK_BATTLE_2:
                     //horda
-                    if (Creature* leader = instance->GetCreature(NPC_SYLVANAS_PART2))
-                        leader->CastSpell(leader, SPELL_EVASION, true);
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
-                        lichKing->SetFacingToObject(me);
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
+                    if (Creature* leader = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_SYLVANAS_PART2)))
                     {
-                        lichKing->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_ATTACK2HTIGHT);
-                        me->SetFacingToObject(lichKing);
+                        leader->CastSpell(leader, SPELL_EVASION, true);
+                    }
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
+                    {
+                        lkboss->SetFacingToObject(me);
+                    }
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
+                    {
+                        lkboss->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_ATTACK2HTIGHT);
+                        me->SetFacingToObject(lkboss);
                     }
                     break;
                 case EVENT_JAINA_IMMOBILIZE_LK:
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
                     {
-                        lichKing->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_READY_SPELL_OMNI);
+                        lkboss->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_READY_SPELL_OMNI);
                         me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
-                        me->CastSpell(lichKing, SPELL_JAINA_ICE_PRISON);
+                        me->CastSpell(lkboss, SPELL_JAINA_ICE_PRISON, false);
                         events.ScheduleEvent(EVENT_SAY_LEAVE, 5s);
                     }
                     break;
                 case EVENT_SYLVANAS_IMMOBILIZE_JUMP:
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
                     {
                         me->AttackStop();
                         me->SetSheath(SHEATH_STATE_MELEE);
-                        lichKing->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_READY_SPELL_OMNI);
-                        lichKing->CastSpell(me, SPELL_BLIDING_RETREAT);
+                        lkboss->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_READY_SPELL_OMNI);
+                        lkboss->CastSpell(me, SPELL_BLIDING_RETREAT, false);
                         me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_ONESHOT_NONE);
-                        me->KnockbackFrom(lichKing->GetPositionX(), lichKing->GetPositionY(), 34.3f, 4.0f);
+                        me->KnockbackFrom(lkboss->GetPositionX(), lkboss->GetPositionY(), 34.3f, 4.0f);
                         events.ScheduleEvent(EVENT_SYLVANAS_DARK_BINDING, 2s +500ms);
                     }
                     break;
                 case EVENT_SYLVANAS_DARK_BINDING:
-                    if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
-                        me->CastSpell(lichKing, SPELL_SYLVANAS_DARK_BINDING);
+                    if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
+                        me->CastSpell(lkboss, SPELL_SYLVANAS_DARK_BINDING, false);
                     events.ScheduleEvent(EVENT_SAY_LEAVE, 2s);
                     break;
                 case EVENT_SAY_LEAVE:
                     {
-                        Map::PlayerList const& pl = instance->instance->GetPlayers();
-                        for (Map::PlayerList::const_iterator itr = pl.begin(); itr != pl.end(); ++itr)
-                            if (Player* p = itr->GetSource())
-                                p->KilledMonsterCredit(me->GetEntry()); //for quest
+                        pInstance->instance->DoForAllPlayers([&](Player* p)
+                        {
+                            p->KilledMonsterCredit(me->GetEntry()); //for quest
+                        });
                         Talk(me->GetEntry() == NPC_JAINA_PART2 ? SAY_JAINA_AGGRO : SAY_SYLVANA_AGGRO);
                         me->SetSheath(SHEATH_STATE_MELEE);
                         me->SetWalk(false);
@@ -1911,15 +2073,15 @@ public:
                     break;
                 case EVENT_START_RUN:
                     {
-                        instance->SetData(ACTION_START_LK_FIGHT, 1);
+                        pInstance->SetData(ACTION_START_LK_FIGHT, 1);
                         me->setActive(true);
                         MoveToNextStopPoint();
-                        if (Creature* lichKing = instance->GetCreature(NPC_LICH_KING_BOSS))
+                        if (Creature* lkboss = pInstance->instance->GetCreature(pInstance->GetGuidData(NPC_LICH_KING_BOSS)))
                         {
-                            lichKing->setActive(true);
-                            lichKing->SetInCombatWithZone();
-                            lichKing->RemoveAura(me->GetEntry() == NPC_JAINA_PART2 ? SPELL_JAINA_ICE_PRISON : SPELL_SYLVANAS_DARK_BINDING);
-                            lichKing->AI()->DoAction(ACTION_START_LK_FIGHT_REAL);
+                            lkboss->setActive(true);
+                            lkboss->SetInCombatWithZone();
+                            lkboss->RemoveAura(me->GetEntry() == NPC_JAINA_PART2 ? SPELL_JAINA_ICE_PRISON : SPELL_SYLVANAS_DARK_BINDING);
+                            lkboss->AI()->DoAction(ACTION_START_LK_FIGHT_REAL);
                         }
                     }
                     break;
@@ -1946,7 +2108,7 @@ public:
                         }
                         Talk(textId);
                         if (currentStopPoint <= 4)
-                            DoCastAOE(me->GetEntry() == NPC_JAINA_PART2 ? SPELL_DESTROY_WALL_JAINA : SPELL_DESTROY_WALL_SYLVANAS);
+                            me->CastSpell((Unit*)nullptr, (me->GetEntry() == NPC_JAINA_PART2 ? SPELL_DESTROY_WALL_JAINA : SPELL_DESTROY_WALL_SYLVANAS), false);
                         else
                         {
                             me->SetFacingTo(PathWaypoints[PATH_WP_COUNT - 1].GetOrientation());
@@ -1963,140 +2125,179 @@ public:
     };
 };
 
-struct npc_hor_raging_ghoul : public ScriptedAI
+class npc_hor_raging_ghoul : public CreatureScript
 {
-    npc_hor_raging_ghoul(Creature* creature) : ScriptedAI(creature) {}
+public:
+    npc_hor_raging_ghoul() : CreatureScript("npc_hor_raging_ghoul") { }
 
-    bool leaped;
-
-    void Reset() override
+    struct npc_hor_raging_ghoulAI : public ScriptedAI
     {
-        leaped = false;
+        npc_hor_raging_ghoulAI(Creature* creature) : ScriptedAI(creature) {}
+
+        bool leaped;
+
+        void Reset() override
+        {
+            leaped = false;
+        }
+
+        void UpdateAI(uint32  /*diff*/) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            if (!leaped)
+                if (Unit* target = me->SelectNearestPlayer(30.0f))
+                {
+                    AttackStart(target);
+                    me->CastSpell(target, 70150, false);
+                    leaped = true;
+                }
+
+            DoMeleeAttackIfReady();
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            me->SetCorpseDelay(10);
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return GetHallsOfReflectionAI<npc_hor_raging_ghoulAI>(creature);
     }
+};
 
-    void UpdateAI(uint32  /*diff*/) override
+class npc_hor_risen_witch_doctor : public CreatureScript
+{
+public:
+    npc_hor_risen_witch_doctor() : CreatureScript("npc_hor_risen_witch_doctor") { }
+
+    struct npc_hor_risen_witch_doctorAI : public ScriptedAI
     {
-        if (!UpdateVictim())
-            return;
+        npc_hor_risen_witch_doctorAI(Creature* creature) : ScriptedAI(creature) {}
 
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
+        EventMap events;
 
-        if (!leaped)
-            if (Unit* target = me->SelectNearestPlayer(30.0f))
+        void Reset() override
+        {
+            events.Reset();
+        }
+
+        void JustEngagedWith(Unit* /*who*/) override
+        {
+            events.ScheduleEvent(1, 10s);
+            events.ScheduleEvent(2, 4500ms);
+            events.ScheduleEvent(3, 9s);
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
+
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
             {
-                AttackStart(target);
-                DoCast(target, SPELL_LEAP);
-                leaped = true;
+                case 1:
+                    if (Unit* target = SelectTargetFromPlayerList(30.0f, 0, true))
+                        me->CastSpell(target, 70144, false);
+                    events.ScheduleEvent(1, 12s);
+                    break;
+                case 2:
+                    me->CastSpell(me->GetVictim(), 70080, false);
+                    events.ScheduleEvent(2, 4500ms);
+                    break;
+                case 3:
+                    if (SelectTargetFromPlayerList(30.0f, 0, true))
+                        me->CastSpell(me->GetVictim(), 70145, false);
+                    events.ScheduleEvent(3, 9s);
+                    break;
             }
 
-        DoMeleeAttackIfReady();
-    }
+            DoMeleeAttackIfReady();
+        }
 
-    void JustDied(Unit* /*killer*/) override
+        void JustDied(Unit* /*killer*/) override
+        {
+            me->SetCorpseDelay(10);
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        me->SetCorpseDelay(10);
+        return GetHallsOfReflectionAI<npc_hor_risen_witch_doctorAI>(creature);
     }
 };
 
-struct npc_hor_risen_witch_doctor : public ScriptedAI
+class npc_hor_lumbering_abomination : public CreatureScript
 {
-    npc_hor_risen_witch_doctor(Creature* creature) : ScriptedAI(creature) {}
+public:
+    npc_hor_lumbering_abomination() : CreatureScript("npc_hor_lumbering_abomination") { }
 
-    void Reset() override
+    struct npc_hor_lumbering_abominationAI : public ScriptedAI
     {
-        events.Reset();
-    }
+        npc_hor_lumbering_abominationAI(Creature* creature) : ScriptedAI(creature) {}
 
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(1, 10s);
-        events.ScheduleEvent(2, 4500ms);
-        events.ScheduleEvent(3, 9s);
-    }
+        EventMap events;
 
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
+        void Reset() override
         {
-            case 1:
-                if (Unit* target = SelectTargetFromPlayerList(30.0f, 0, true))
-                    DoCast(target, SPELL_CURSE_OF_DOOM);
-                events.ScheduleEvent(1, 12s);
-                break;
-            case 2:
-                DoCastVictim(SPELL_SHADOW_BOLT_WD);
-                events.ScheduleEvent(2, 4500ms);
-                break;
-            case 3:
-                if (SelectTargetFromPlayerList(30.0f, 0, true))
-                    DoCastVictim(SPELL_SHADOW_BOLT_VOLLEY);
-                events.ScheduleEvent(3, 9s);
-                break;
+            events.Reset();
         }
 
-        DoMeleeAttackIfReady();
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        me->SetCorpseDelay(10);
-    }
-};
-
-struct npc_hor_lumbering_abomination : public ScriptedAI
-{
-    npc_hor_lumbering_abomination(Creature* creature) : ScriptedAI(creature) {}
-
-    void Reset() override
-    {
-        events.Reset();
-    }
-
-    void JustEngagedWith(Unit* /*who*/) override
-    {
-        events.ScheduleEvent(1, 5s);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
-            return;
-
-        switch (events.ExecuteEvent())
+        void JustEngagedWith(Unit* /*who*/) override
         {
-            case 1:
-                if (me->IsWithinMeleeRange(me->GetVictim()))
-                {
-                    DoCastVictim(SPELL_VOMIT_SPRAY);
-                    events.ScheduleEvent(1, 18s);
-                }
-                else
-                    events.ScheduleEvent(1, 3s);
-                break;
+            events.ScheduleEvent(1, 5s);
         }
 
-        if (me->GetVictim() && me->isAttackReady() && me->IsWithinMeleeRange(me->GetVictim()) && !me->HasUnitState(UNIT_STATE_CASTING))
-            DoCastVictim(SPELL_CLEAVE);
-        DoMeleeAttackIfReady();
-    }
+        void UpdateAI(uint32 diff) override
+        {
+            if (!UpdateVictim())
+                return;
 
-    void JustDied(Unit* /*killer*/) override
+            events.Update(diff);
+
+            if (me->HasUnitState(UNIT_STATE_CASTING) || me->HasFearAura() || me->IsCharmed() || me->isFrozen() || me->HasUnitState(UNIT_STATE_STUNNED) || me->HasUnitState(UNIT_STATE_CONFUSED))
+                return;
+
+            switch (events.ExecuteEvent())
+            {
+                case 1:
+                    if (me->IsWithinMeleeRange(me->GetVictim()))
+                    {
+                        me->CastSpell(me->GetVictim(), 70176, false);
+                        events.ScheduleEvent(1, 18s);
+                    }
+                    else
+                        events.ScheduleEvent(1, 3s);
+                    break;
+            }
+
+            if (me->GetVictim() && me->isAttackReady() && me->IsWithinMeleeRange(me->GetVictim()) && !me->HasUnitState(UNIT_STATE_CASTING))
+            {
+                me->CastSpell(me->GetVictim(), 40505, false);
+            }
+            DoMeleeAttackIfReady();
+        }
+
+        void JustDied(Unit* /*killer*/) override
+        {
+            me->SetCorpseDelay(10);
+        }
+    };
+
+    CreatureAI* GetAI(Creature* creature) const override
     {
-        me->SetCorpseDelay(10);
+        return GetHallsOfReflectionAI<npc_hor_lumbering_abominationAI>(creature);
     }
 };
 
@@ -2119,7 +2320,9 @@ class spell_hor_gunship_cannon_fire_aura : public AuraScript
         PreventDefaultAction();
         if (Unit* caster = GetCaster())
             if (Creature* creature = caster->SummonCreature(WORLD_TRIGGER, CannonFirePos[caster->GetEntry() == NPC_JAINA_PART2 ? 0 : 1][urand(0, 2)], TEMPSUMMON_TIMED_DESPAWN, 1))
+            {
                 creature->CastSpell((Unit*)nullptr, SPELL_GUNSHIP_CANNON_FIRE, true);
+            }
     }
 
     void Register() override
@@ -2137,7 +2340,7 @@ public:
 
     bool OnTrigger(Player* player, AreaTrigger const* /*areaTrigger*/) override
     {
-        if (player->HasAura(SPELL_QUELDELAR_COMPULSION))
+        if (player->HasAura(70013))
             if (InstanceScript* instance = player->GetInstanceScript())
                 instance->SetData(DATA_BATTERED_HILT, 2);
         return true;
@@ -2151,13 +2354,13 @@ public:
 
     bool OnTrigger(Player* player, AreaTrigger const* /*areaTrigger*/) override
     {
-        if (player->HasAura(SPELL_QUELDELAR_COMPULSION))
+        if (player->HasAura(70013))
             if (InstanceScript* instance = player->GetInstanceScript())
             {
                 uint32 bhd = instance->GetData(DATA_BATTERED_HILT);
                 if (bhd != BHSF_STARTED)
                     return true;
-                player->CastSpell(player, SPELL_QUELDELAR_WILL, true);
+                player->CastSpell(player, 70698, true);
                 player->DestroyItemCount(49766, 1, true);
                 instance->SetData(DATA_BATTERED_HILT, 3);
             }
@@ -2169,22 +2372,22 @@ void AddSC_halls_of_reflection()
 {
     new npc_hor_leader();
 
-    RegisterHallsOfReflectionCreatureAI(npc_ghostly_priest);
-    RegisterHallsOfReflectionCreatureAI(npc_phantom_mage);
-    RegisterHallsOfReflectionCreatureAI(npc_phantom_hallucination);
-    RegisterHallsOfReflectionCreatureAI(npc_shadowy_mercenary);
-    RegisterHallsOfReflectionCreatureAI(npc_spectral_footman);
-    RegisterHallsOfReflectionCreatureAI(npc_tortured_rifleman);
+    new npc_ghostly_priest();
+    new npc_phantom_mage();
+    new npc_phantom_hallucination();
+    new npc_shadowy_mercenary();
+    new npc_spectral_footman();
+    new npc_tortured_rifleman();
 
-    RegisterHallsOfReflectionCreatureAI(boss_frostsworn_general);
-    RegisterHallsOfReflectionCreatureAI(npc_hor_spiritual_reflection);
+    new boss_frostsworn_general();
+    new npc_hor_spiritual_reflection();
 
     new at_hor_shadow_throne();
-    RegisterHallsOfReflectionCreatureAI(npc_hor_lich_king);
+    new npc_hor_lich_king();
     new npc_hor_leader_second();
-    RegisterHallsOfReflectionCreatureAI(npc_hor_raging_ghoul);
-    RegisterHallsOfReflectionCreatureAI(npc_hor_risen_witch_doctor);
-    RegisterHallsOfReflectionCreatureAI(npc_hor_lumbering_abomination);
+    new npc_hor_raging_ghoul();
+    new npc_hor_risen_witch_doctor();
+    new npc_hor_lumbering_abomination();
     RegisterSpellScript(spell_hor_gunship_cannon_fire_aura);
 
     new at_hor_battered_hilt_start();
