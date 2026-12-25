@@ -211,7 +211,6 @@ public:
         {
             pInstance = me->GetInstanceScript();
         }
-        _executingVortex = false;
 
         InstanceScript* pInstance;
         EventMap events;
