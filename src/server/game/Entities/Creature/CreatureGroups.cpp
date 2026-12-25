@@ -376,7 +376,6 @@ bool CreatureGroup::CanLeaderStartMoving() const
             if (itr.first->IsEngaged() || itr.first->IsInEvadeMode())
                 return false;
     }
->>>>>>> theirs
 
     return true;
 }
