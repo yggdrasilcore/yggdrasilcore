@@ -1828,7 +1828,7 @@ public:
             me->SetReactState(REACT_AGGRESSIVE);
         }
     }
-    }
+    };
 };
 
 
