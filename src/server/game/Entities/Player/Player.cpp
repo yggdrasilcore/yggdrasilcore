@@ -4504,7 +4504,6 @@ void Player::DeleteOldRecoveryItems(uint32 keepDays)
     }
 }
 
-<
 /* Preconditions:
   - a resurrectable corpse must not be loaded for the player (only bones)
   - the player must be in world
