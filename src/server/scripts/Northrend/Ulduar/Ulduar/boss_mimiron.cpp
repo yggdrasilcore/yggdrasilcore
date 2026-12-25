@@ -68,9 +68,12 @@ enum SpellData
     // PHASE 3:
     SPELL_PLASMA_BALL_25                            = 64535,
     SPELL_PLASMA_BALL_10                            = 63689,
+    SPELL_PLASMA_BALL_P1                            = 63689,
+    SPELL_PLASMA_BALL_P2                            = 65647,
 
     SPELL_MAGNETIC_CORE                             = 64436,
-    SPELL_SPINNING                                  = 64438,
+    SPELL_MAGNETIC_CORE_VISUAL                      = 64438,
+    SPELL_MAGNETIC_CORE_SUMMON                      = 64444,
 
     SPELL_SUMMON_BOMB_BOT                           = 63811,
     SPELL_BB_EXPLODE                                = 63801,
@@ -201,9 +204,6 @@ enum EVENTS
     EVENT_BOMB_BOT_RELOCATE                         = 30,
     EVENT_SUMMON_ASSAULT_BOT                        = 40,
     EVENT_SUMMON_JUNK_BOT                           = 41,
-    EVENT_MAGNETIC_CORE_PULL_DOWN                   = 42,
-    EVENT_MAGNETIC_CORE_FREE                        = 43,
-    EVENT_MAGNETIC_CORE_REMOVE_IMMOBILIZE           = 44,
 
     // Hard mode:
     EVENT_COMPUTER_SAY_INITIATED                    = 60,
@@ -226,6 +226,12 @@ enum EVENTS
 #define SPELL_HAND_PULSE_R                          RAID_MODE(SPELL_HAND_PULSE_10_R, SPELL_HAND_PULSE_25_R)
 #define SPELL_HAND_PULSE_L                          RAID_MODE(SPELL_HAND_PULSE_10_L, SPELL_HAND_PULSE_25_L)
 #define SPELL_FROST_BOMB_EXPLOSION                  RAID_MODE(SPELL_FROST_BOMB_EXPLOSION_10, SPELL_FROST_BOMB_EXPLOSION_25)
+
+enum Actions
+{
+    DO_DISABLE_AERIAL = 1,
+    DO_ENABLE_AERIAL,
+};
 
 enum Texts
 {
@@ -269,6 +275,8 @@ enum Texts
 #define GetLMK2() ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_MIMIRON_LEVIATHAN_MKII))
 #define GetVX001() ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_MIMIRON_VX001))
 #define GetACU() ObjectAccessor::GetCreature(*me, pInstance->GetGuidData(DATA_MIMIRON_ACU))
+
+Position const ACUSummonPos = { 2742.6265f, 2568.0571f, 377.22076f, 0.0f }; /// @todo: replace with sniffed position
 
 class boss_mimiron : public CreatureScript
 {
@@ -602,12 +610,9 @@ public:
                     break;
                 case EVENT_GET_OUT_VX001:
                     if (Creature* VX001 = GetVX001())
-                        if (Creature* ACU = me->SummonCreature(NPC_AERIAL_COMMAND_UNIT, 2743.91f, 2568.78f, 391.34f, M_PI, TEMPSUMMON_MANUAL_DESPAWN))
+                        if (me->SummonCreature(NPC_AERIAL_COMMAND_UNIT, ACUSummonPos, TEMPSUMMON_MANUAL_DESPAWN))
                         {
                             me->EnterVehicle(VX001, 4);
-                            float speed = ACU->GetDistance(2737.75f, 2574.22f, 381.34f) / 2.0f;
-                            ACU->GetMotionMaster()->MovePoint(0, 2737.75f, 2574.22f, 381.34f, FORCED_MOVEMENT_NONE, speed);
-                            ACU->SetPosition(2737.75f, 2574.22f, 381.34f, M_PI);
                             events.ScheduleEvent(EVENT_SAY_VX001_DEAD, 2s);
                             break;
                         }
@@ -1590,287 +1595,242 @@ public:
     }
 
     struct npc_ulduar_aerial_command_unitAI : public ScriptedAI
+{
+    npc_ulduar_aerial_command_unitAI(Creature* pCreature) : ScriptedAI(pCreature), summons(me)
     {
-        npc_ulduar_aerial_command_unitAI(Creature* pCreature) : ScriptedAI(pCreature), summons(me)
+        pInstance = me->GetInstanceScript();
+        bIsEvading = false;
+        me->SetDisableGravity(true);
+    }
+
+    InstanceScript* pInstance;
+    EventMap events;
+    SummonList summons;
+    bool bIsEvading;
+    uint8 Phase;
+
+    void Reset() override
+    {
+        Phase = 0;
+        events.Reset();
+        summons.DespawnAll();
+        me->SetCombatMovement(false); /// @todo: research ACU behaviour
+    }
+
+    void SetData(uint32 id, uint32 value) override
+    {
+        if (id == 1) // setting phase to start fighting
         {
-            pInstance = me->GetInstanceScript();
-            bIsEvading = false;
-            immobilized = false;
-            me->SetDisableGravity(true);
-        }
-
-        InstanceScript* pInstance;
-        EventMap events;
-        SummonList summons;
-        bool bIsEvading;
-        uint8 Phase;
-        bool immobilized;
-
-        void Reset() override
-        {
-            Phase = 0;
-            events.Reset();
-            summons.DespawnAll();
-        }
-
-        void AttackStart(Unit* who) override
-        {
-            if (who)
-                me->Attack(who, true); // skip following
-        }
-
-        void SetData(uint32 id, uint32 value) override
-        {
-            if (id == 1) // setting phase to start fighting
-            {
-                switch (value)
-                {
-                    case 0:
-                        Phase = 0;
-                        events.Reset();
-                        immobilized = false;
-                        break;
-                    case 3:
-                        Phase = 3;
-                        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-                        if (Unit* target = SelectTargetFromPlayerList(75.0f))
-                            AttackStart(target);
-                        DoZoneInCombat();
-                        events.Reset();
-                        events.ScheduleEvent(EVENT_SPELL_PLASMA_BALL, 0ms);
-                        events.ScheduleEvent(EVENT_SUMMON_BOMB_BOT, 15s);
-                        events.ScheduleEvent(EVENT_SUMMON_ASSAULT_BOT, 1s);
-                        events.ScheduleEvent(EVENT_SUMMON_JUNK_BOT, 10s);
-                        if (Creature* c = GetMimiron())
-                            if (c->AI()->GetData(1))
-                                events.ScheduleEvent(EVENT_SUMMON_EMERGENCY_FIRE_BOTS, 0ms);
-                        break;
-                    case 4:
-                        me->SetReactState(REACT_AGGRESSIVE);
-                        DoResetThreatList();
-                        Phase = 4;
-                        me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-                        if (Unit* target = SelectTargetFromPlayerList(75.0f))
-                            AttackStart(target);
-                        DoZoneInCombat();
-                        events.Reset();
-                        events.ScheduleEvent(EVENT_SPELL_PLASMA_BALL, 0ms);
-                }
-            }
-            else if (id == 2 && !immobilized && Phase == 3) // magnetic core
-            {
-                immobilized = true;
-                events.ScheduleEvent(EVENT_MAGNETIC_CORE_PULL_DOWN, 2s);
-            }
-        }
-
-        void DoAction(int32 param) override
-        {
-            if (param == 1337)
-                summons.DespawnAll();
-        }
-
-        void DamageTaken(Unit*, uint32& damage, DamageEffectType, SpellSchoolMask) override
-        {
-            if (damage >= me->GetHealth() || me->GetHealth() < 15000)
-            {
-                damage = 0;
-                if (me->GetReactState() == REACT_PASSIVE)
-                    return;
-                me->SetReactState(REACT_PASSIVE);
-                if (Phase == 3)
-                {
-                    if (!me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
-                    {
-                        me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-                        me->GetMotionMaster()->Clear();
-                        me->StopMoving();
-                        me->AttackStop();
-                        me->SetReactState(REACT_PASSIVE);
-                        SetData(1, 0);
-                        me->InterruptNonMeleeSpells(false);
-                        me->RemoveAllAurasExceptType(SPELL_AURA_CONTROL_VEHICLE);
-
-                        me->GetMotionMaster()->MovePoint(0, 2744.65f, 2569.46f, 381.34f);
-
-                        if (Creature* c = GetMimiron())
-                            c->AI()->SetData(0, 3);
-                    }
-                }
-                else if (Phase == 4)
-                {
-                    if (!me->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
-                    {
-                        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                        me->InterruptNonMeleeSpells(false);
-                        me->RemoveAllAurasExceptType(SPELL_AURA_CONTROL_VEHICLE);
-                        me->CastSpell(me, SPELL_SELF_REPAIR, false);
-                        if (Creature* c = GetMimiron())
-                        {
-                            if (c->AI()->GetData(1))
-                                me->CastSpell(me, SPELL_EMERGENCY_MODE, true);
-                            if (c->AI()->GetData(2))
-                                me->CastSpell(me, SPELL_BERSERK, true);
-                            c->AI()->SetData(0, 6);
-                        }
-                    }
-                }
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (!UpdateVictim())
-                return;
-
-            // following :D
-            if (Phase == 3 && !immobilized)
-                if (Unit* victim = me->GetVictim())
-                    if (me->GetExactDist2d(victim) > 25.0f )
-                    {
-                        float angle = victim->GetAngle(me->GetPositionX(), me->GetPositionY());
-                        me->SetOrientation( me->GetAngle(victim->GetPositionX(), victim->GetPositionY()));
-                        float x = victim->GetPositionX() + 15.0f * cos(angle);
-                        float y = victim->GetPositionY() + 15.0f * std::sin(angle);
-
-                        // check if there's magnetic core in line of movement
-                        Creature* mc = nullptr;
-                        std::list<Creature*> cl;
-                        me->GetCreaturesWithEntryInRange(cl, me->GetExactDist2d(victim), NPC_MAGNETIC_CORE);
-                        for( std::list<Creature*>::iterator itr = cl.begin(); itr != cl.end(); ++itr )
-                        {
-                            if ((*itr)->IsInBetween(me, victim, 4.0f) && (*itr)->GetExactDist2d(victim) >= 10.0f) // don't come very close just because there's a magnetic core
-                            {
-                                x = (*itr)->GetPositionX();
-                                y = (*itr)->GetPositionY();
-                                mc = (*itr);
-                                break;
-                            }
-                        }
-
-                        float speed = me->GetExactDist(x, y, 381.34f);
-                        me->GetMotionMaster()->MovePoint(0, x, y, 381.34f, FORCED_MOVEMENT_NONE, speed);
-                        if (mc)
-                        {
-                            mc->AI()->SetData(0, 0);
-                            SetData(2, 1);
-                        }
-                    }
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            switch (events.ExecuteEvent())
+            switch (value)
             {
                 case 0:
+                    Phase = 0;
+                    events.Reset();
                     break;
-                case EVENT_SPELL_PLASMA_BALL:
-                    if (!immobilized)
-                        DoCastVictim(SPELL_PLASMA_BALL);
-                    events.Repeat(3s);
+                case 3:
+                    Phase = 3;
+                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    DoZoneInCombat();
+                    events.Reset();
+                    events.ScheduleEvent(EVENT_SUMMON_BOMB_BOT, 15s);
+                    events.ScheduleEvent(EVENT_SUMMON_ASSAULT_BOT, 1s);
+                    events.ScheduleEvent(EVENT_SUMMON_JUNK_BOT, 10s);
+                    if (Creature* c = GetMimiron())
+                        if (c->AI()->GetData(1))
+                            events.ScheduleEvent(EVENT_SUMMON_EMERGENCY_FIRE_BOTS, 0ms);
                     break;
-                case EVENT_SUMMON_BOMB_BOT:
-                    if (!immobilized)
-                        me->CastSpell(me, SPELL_SUMMON_BOMB_BOT, false);
-                    events.Repeat(15s);
-                    break;
-                case EVENT_SUMMON_ASSAULT_BOT:
-                    if (GameObject* pad = me->FindNearestGameObject(RAND(194742, 194746, 194745), 200.0f))
-                        if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_TIMED_DESPAWN, 15000))
-                            trigger->AI()->DoAction(2);
-                    events.Repeat(30s);
-                    break;
-                case EVENT_SUMMON_JUNK_BOT:
-                    if (GameObject* pad = me->FindNearestGameObject(RAND(194741, 194744, 194747), 200.0f))
-                        if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_TIMED_DESPAWN, 15000))
-                            trigger->AI()->DoAction(1);
-                    events.Repeat(10s);
-                    break;
-                case EVENT_SUMMON_EMERGENCY_FIRE_BOTS:
-                    {
-                        uint32 ids[3] = {194740, 194743, 194748};
-                        for( uint8 i = 0; i < 3; ++i )
-                            if (GameObject* pad = me->FindNearestGameObject(ids[i], 200.0f))
-                                if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_MANUAL_DESPAWN))
-                                    trigger->AI()->DoAction(3);
-                        events.Repeat(45s);
-                    }
-                    break;
-                case EVENT_MAGNETIC_CORE_PULL_DOWN:
-                    me->CastSpell(me, SPELL_MAGNETIC_CORE, true);
-                    me->CastSpell(me, SPELL_SPINNING, true);
-                    me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), 365.34f, FORCED_MOVEMENT_NONE, me->GetExactDist(me->GetPositionX(), me->GetPositionY(), 365.34f));
-                    events.ScheduleEvent(EVENT_MAGNETIC_CORE_FREE, 20s);
-                    break;
-                case EVENT_MAGNETIC_CORE_FREE:
-                    me->RemoveAura(SPELL_SPINNING);
-                    me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), 381.34f, FORCED_MOVEMENT_NONE, me->GetDistance(me->GetPositionX(), me->GetPositionY(), 381.34f));
-                    events.ScheduleEvent(EVENT_MAGNETIC_CORE_REMOVE_IMMOBILIZE, 1s);
-                    break;
-                case EVENT_MAGNETIC_CORE_REMOVE_IMMOBILIZE:
-                    immobilized = false;
-                    break;
+                case 4:
+                    me->SetReactState(REACT_AGGRESSIVE);
+                    DoResetThreatList();
+                    Phase = 4;
+                    me->RemoveUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    if (Unit* target = SelectTargetFromPlayerList(75.0f))
+                        AttackStart(target);
+                    DoZoneInCombat();
+                    events.Reset();
+                    events.ScheduleEvent(EVENT_SPELL_PLASMA_BALL, 0ms);
             }
         }
+    }
 
-        void MoveInLineOfSight(Unit* /*mover*/) override {}
-
-        void KilledUnit(Unit* who) override
+    void DoAction(int32 param) override
+    {
+        switch (param)
         {
-            if (who->IsPlayer())
-                if (Creature* c = GetMimiron())
+            case DO_DISABLE_AERIAL:
+                me->CastStop();
+                me->AttackStop();
+                me->SetReactState(REACT_PASSIVE);
+                me->SetDisableGravity(false);
+                me->GetMotionMaster()->MoveFall();
+                events.DelayEvents(25s);
+                break;
+            case DO_ENABLE_AERIAL:
+                me->SetDisableGravity(true);
+                me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 10.0f);
+                me->m_Events.AddEventAtOffset([&] {
+                    me->SetReactState(REACT_AGGRESSIVE);
+                }, 2s);
+                break;
+            case 1337:
+                summons.DespawnAll();
+                break;
+        }
+    }
+
+    void DamageTaken(Unit*, uint32& damage, DamageEffectType, SpellSchoolMask) override
+    {
+        if (damage >= me->GetHealth() || me->GetHealth() < 15000)
+        {
+            damage = 0;
+            if (me->GetReactState() == REACT_PASSIVE)
+                return;
+            me->SetReactState(REACT_PASSIVE);
+            if (Phase == 3)
+            {
+                if (!me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE))
                 {
-                    if (Phase == 3)
+                    me->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
+                    me->GetMotionMaster()->Clear();
+                    me->StopMoving();
+                    me->AttackStop();
+                    me->SetReactState(REACT_PASSIVE);
+                    SetData(1, 0);
+                    me->InterruptNonMeleeSpells(false);
+                    me->RemoveAllAurasExceptType(SPELL_AURA_CONTROL_VEHICLE);
+
+                    me->GetMotionMaster()->MovePoint(0, 2744.65f, 2569.46f, 381.34f);
+
+                    if (Creature* c = GetMimiron())
+                        c->AI()->SetData(0, 3);
+                }
+            }
+            else if (Phase == 4)
+            {
+                if (!me->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE))
+                {
+                    me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                    me->InterruptNonMeleeSpells(false);
+                    me->RemoveAllAurasExceptType(SPELL_AURA_CONTROL_VEHICLE);
+                    me->CastSpell(me, SPELL_SELF_REPAIR, false);
+                    if (Creature* c = GetMimiron())
                     {
-                        c->AI()->Talk(SAY_AERIAL_SLAY);
-                    }
-                    else
-                    {
-                        c->AI()->Talk(SAY_V07TRON_SLAY);
+                        if (c->AI()->GetData(1))
+                            me->CastSpell(me, SPELL_EMERGENCY_MODE, true);
+                        if (c->AI()->GetData(2))
+                            me->CastSpell(me, SPELL_BERSERK, true);
+                        c->AI()->SetData(0, 6);
                     }
                 }
-        }
-
-        void EnterEvadeMode(EvadeReason why) override
-        {
-            if (bIsEvading)
-                return;
-            bIsEvading = true;
-
-            me->RemoveAllAuras();
-            me->ExitVehicle();
-            _EnterEvadeMode();
-            Reset();
-            if (Creature* mimiron = GetMimiron())
-                mimiron->AI()->EnterEvadeMode(why);
-
-            bIsEvading = false;
-        }
-
-        void JustSummoned(Creature* s) override
-        {
-            summons.Summon(s);
-            if (s->GetEntry() == NPC_BOMB_BOT)
-                s->m_positionZ = 364.34f;
-        }
-
-        void SummonedCreatureDespawn(Creature* s) override
-        {
-            summons.Despawn(s);
-        }
-
-        void SpellHit(Unit*  /*caster*/, SpellInfo const* spell) override
-        {
-            if (spell->Id == SPELL_SELF_REPAIR)
-            {
-                me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                me->SetReactState(REACT_AGGRESSIVE);
             }
         }
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (me->HasUnitFlag(UNIT_FLAG_NOT_SELECTABLE) || me->HasAura(SPELL_MAGNETIC_CORE))
+            return;
+
+        if (!UpdateVictim())
+            return;
+
+        events.Update(diff);
+
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
+        switch (events.ExecuteEvent())
+        {
+            case 0:
+                break;
+            case EVENT_SUMMON_BOMB_BOT:
+                me->CastSpell(me, SPELL_SUMMON_BOMB_BOT, false);
+                events.Repeat(15s);
+                break;
+            case EVENT_SUMMON_ASSAULT_BOT:
+                if (GameObject* pad = me->FindNearestGameObject(RAND(194742, 194746, 194745), 200.0f))
+                    if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_TIMED_DESPAWN, 15000))
+                        trigger->AI()->DoAction(2);
+                events.Repeat(30s);
+                break;
+            case EVENT_SUMMON_JUNK_BOT:
+                if (GameObject* pad = me->FindNearestGameObject(RAND(194741, 194744, 194747), 200.0f))
+                    if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_TIMED_DESPAWN, 15000))
+                        trigger->AI()->DoAction(1);
+                events.Repeat(10s);
+                break;
+            case EVENT_SUMMON_EMERGENCY_FIRE_BOTS:
+                {
+                    uint32 ids[3] = {194740, 194743, 194748};
+                    for( uint8 i = 0; i < 3; ++i )
+                        if (GameObject* pad = me->FindNearestGameObject(ids[i], 200.0f))
+                            if (Creature* trigger = me->SummonCreature(NPC_BOT_SUMMON_TRIGGER, *pad, TEMPSUMMON_MANUAL_DESPAWN))
+                                trigger->AI()->DoAction(3);
+                    events.Repeat(45s);
+                }
+                break;
+        }
+
+        DoSpellAttackIfReady(Phase == 3 ? SPELL_PLASMA_BALL_P1 : SPELL_PLASMA_BALL_P2);
+    }
+
+    void MoveInLineOfSight(Unit* /*mover*/) override {}
+
+    void KilledUnit(Unit* who) override
+    {
+        if (who->IsPlayer())
+            if (Creature* c = GetMimiron())
+            {
+                if (Phase == 3)
+                {
+                    c->AI()->Talk(SAY_AERIAL_SLAY);
+                }
+                else
+                {
+                    c->AI()->Talk(SAY_V07TRON_SLAY);
+                }
+            }
+    }
+
+    void EnterEvadeMode(EvadeReason why) override
+    {
+        if (bIsEvading)
+            return;
+        bIsEvading = true;
+
+        me->RemoveAllAuras();
+        me->ExitVehicle();
+        _EnterEvadeMode();
+        Reset();
+        if (Creature* mimiron = GetMimiron())
+            mimiron->AI()->EnterEvadeMode(why);
+
+        bIsEvading = false;
+    }
+
+    void JustSummoned(Creature* s) override
+    {
+        summons.Summon(s);
+        if (s->GetEntry() == NPC_BOMB_BOT)
+            s->m_positionZ = 364.34f;
+    }
+
+    void SummonedCreatureDespawn(Creature* s) override
+    {
+        summons.Despawn(s);
+    }
+
+    void SpellHit(Unit*  /*caster*/, SpellInfo const* spell) override
+    {
+        if (spell->Id == SPELL_SELF_REPAIR)
+        {
+            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+            me->SetReactState(REACT_AGGRESSIVE);
+        }
+    }
     };
 };
+
 
 class npc_ulduar_proximity_mine : public CreatureScript
 {
@@ -1980,55 +1940,6 @@ public:
     };
 };
 
-class npc_ulduar_magnetic_core : public CreatureScript
-{
-public:
-    npc_ulduar_magnetic_core() : CreatureScript("npc_ulduar_magnetic_core") { }
-
-    CreatureAI* GetAI(Creature* pCreature) const override
-    {
-        return GetUlduarAI<npc_ulduar_magnetic_coreAI>(pCreature);
-    }
-
-    struct npc_ulduar_magnetic_coreAI : public NullCreatureAI
-    {
-        npc_ulduar_magnetic_coreAI(Creature* pCreature) : NullCreatureAI(pCreature)
-        {
-            pInstance = me->GetInstanceScript();
-            if (Creature* c = GetACU())
-                if (c->GetExactDist2d(me) <= 10.0f)
-                {
-                    me->SendMonsterMove(c->GetPositionX(), c->GetPositionY(), 364.313f, 1);
-                    me->UpdatePosition(c->GetPositionX(), c->GetPositionY(), 364.313f, me->GetOrientation(), true);
-                    me->StopMovingOnCurrentPos();
-                    c->AI()->SetData(2, 1);
-                    despawnTimer = 20000;
-                    return;
-                }
-            despawnTimer = 60000;
-        }
-
-        InstanceScript* pInstance;
-        uint16 despawnTimer;
-
-        void SetData(uint32  /*id*/, uint32  /*value*/) override
-        {
-            despawnTimer = 20000;
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            if (despawnTimer <= diff)
-            {
-                despawnTimer = 60000;
-                me->DespawnOrUnsummon(1ms);
-            }
-            else
-                despawnTimer -= diff;
-        }
-    };
-};
-
 class npc_ulduar_bot_summon_trigger : public CreatureScript
 {
 public:
@@ -2094,6 +2005,67 @@ public:
                 timer -= diff;
         }
     };
+};
+
+// 64444 - Magnetic Core Summon
+class spell_mimiron_magnetic_core_summon : public SpellScript
+{
+    PrepareSpellScript(spell_mimiron_magnetic_core_summon);
+
+    void ModDest(SpellDestination& dest)
+    {
+        Unit* caster = GetCaster();
+        Position pos = caster->GetPosition();
+        pos.m_positionZ = caster->GetMap()->GetHeight(pos);
+        dest.Relocate(pos);
+    }
+
+    void Register() override
+    {
+        OnDestinationTargetSelect += SpellDestinationTargetSelectFn(spell_mimiron_magnetic_core_summon::ModDest, EFFECT_0, TARGET_DEST_NEARBY_ENTRY);
+    }
+};
+
+// 64436 - Magnetic Core (aura)
+class spell_mimiron_magnetic_core_aura : public AuraScript
+{
+    PrepareAuraScript(spell_mimiron_magnetic_core_aura);
+
+    bool Validate(SpellInfo const* /*spell*/) override
+    {
+        return ValidateSpellInfo({ SPELL_MAGNETIC_CORE_VISUAL });
+    }
+
+    void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (Creature* target = GetTarget()->ToCreature())
+        {
+            target->AI()->DoAction(DO_DISABLE_AERIAL);
+            target->CastSpell(target, SPELL_MAGNETIC_CORE_VISUAL, true);
+        }
+    }
+
+    void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (Creature* target = GetTarget()->ToCreature())
+        {
+            target->AI()->DoAction(DO_ENABLE_AERIAL);
+            target->RemoveAurasDueToSpell(SPELL_MAGNETIC_CORE_VISUAL);
+        }
+    }
+
+    void OnRemoveSelf(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (TempSummon* summ = GetTarget()->ToTempSummon())
+            summ->DespawnOrUnsummon();
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(spell_mimiron_magnetic_core_aura::OnApply, EFFECT_1, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_mimiron_magnetic_core_aura::OnRemove, EFFECT_1, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_mimiron_magnetic_core_aura::OnRemoveSelf, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
 };
 
 class spell_mimiron_rapid_burst_aura : public AuraScript
@@ -2509,8 +2481,9 @@ void AddSC_boss_mimiron()
 
     new npc_ulduar_proximity_mine();
     new npc_ulduar_mimiron_rocket();
-    new npc_ulduar_magnetic_core();
     new npc_ulduar_bot_summon_trigger();
+    RegisterSpellScript(spell_mimiron_magnetic_core_summon);
+    RegisterSpellScript(spell_mimiron_magnetic_core_aura);
     RegisterSpellScript(spell_mimiron_rapid_burst_aura);
     RegisterSpellScript(spell_mimiron_p3wx2_laser_barrage_aura);
     new go_ulduar_do_not_push_this_button();
