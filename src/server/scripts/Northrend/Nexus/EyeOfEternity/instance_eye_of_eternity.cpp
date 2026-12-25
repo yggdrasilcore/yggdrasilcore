@@ -21,6 +21,18 @@
 #include "Vehicle.h"
 #include "eye_of_eternity.h"
 
+bool EoEDrakeEnterVehicleEvent::Execute(uint64 /*eventTime*/, uint32 /*updateTime*/)
+{
+    if (Player* p = ObjectAccessor::GetPlayer(_owner, _playerGUID))
+        if (p->IsInWorld() && !p->IsDuringRemoveFromWorld() && !p->isBeingLoaded() && p->FindMap() == _owner.FindMap())
+        {
+            p->CastCustomSpell(60683, SPELLVALUE_BASE_POINT0, 1, &_owner, true);
+            return true;
+        }
+    _owner.DespawnOrUnsummon(1ms);
+    return true;
+}
+
 class instance_eye_of_eternity : public InstanceMapScript
 {
 public:
@@ -44,6 +56,7 @@ public:
         }
 
         void OnPlayerEnter(Player* player) override
+
         {
             if (GetBossState(DATA_MALYGOS) == DONE)
             {

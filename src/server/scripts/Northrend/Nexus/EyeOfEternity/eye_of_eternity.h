@@ -78,6 +78,7 @@ enum eSpells
     SPELL_HASTE                         = 57060,
 
     SPELL_ALEXSTRASZA_GIFT              = 61028,
+    SPELL_SUMMON_RED_DRAGON_BUDDY       = 56070,
 };
 
 #define SPELL_ARCANE_SHOCK              DUNGEON_MODE(SPELL_ARCANE_SHOCK_N, SPELL_ARCANE_SHOCK_H)
