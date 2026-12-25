@@ -492,8 +492,8 @@ struct npc_overlord_drakuru_betrayal : public ScriptedAI
                 {
                     float radius = 80.0f;
                     std::list<Player*> players;
-                    Acore::AnyPlayerInObjectRangeCheck checker(me, radius, true, true);
-                    Acore::PlayerListSearcher<Acore::AnyPlayerInObjectRangeCheck> searcher(me, players, checker);
+                    Ycore::AnyPlayerInObjectRangeCheck checker(me, radius, true, true);
+                    Ycore::PlayerListSearcher<Ycore::AnyPlayerInObjectRangeCheck> searcher(me, players, checker);
                     Cell::VisitObjects(me, searcher, radius);
                     if (std::ranges::any_of(players, [this](Player* player)
                     {
