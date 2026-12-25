@@ -196,7 +196,6 @@ enum MalygosLightOverrides
 };
 
 class boss_malygos : public CreatureScript
-    bool _executingVortex;
 {
 public:
     boss_malygos() : CreatureScript("boss_malygos") { }
@@ -221,6 +220,7 @@ public:
         uint32 timer1, timer2;
         uint8 IntroCounter;
         bool bLockHealthCheck;
+        bool _executingVortex;
 
         void InitializeAI() override
         {
