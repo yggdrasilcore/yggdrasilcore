@@ -537,7 +537,8 @@ public:
 
                         break;
                     }
-                }                    case EVENT_SARTHARION_LAVA_STRIKE:
+                }
+                    case EVENT_SARTHARION_LAVA_STRIKE:
                     {
                         Talk(SAY_SARTHARION_CYCLONE);
                         summons.RemoveNotExisting();
