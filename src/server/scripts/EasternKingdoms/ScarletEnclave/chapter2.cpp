@@ -303,7 +303,7 @@ public:
                     return;
                 default:
                     break;
-<                }
+                }
 
                 context.Repeat(20s);
             });
