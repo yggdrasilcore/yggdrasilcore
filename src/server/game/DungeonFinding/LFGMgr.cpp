@@ -1568,7 +1568,7 @@ namespace lfg
             {
                 uint32 dungeonId = (it2->first & 0x00FFFFFF); // Compare dungeon ids
 
-<                LFGDungeonData const* dungeon = GetLFGDungeon(dungeonId);
+                LFGDungeonData const* dungeon = GetLFGDungeon(dungeonId);
 
                 uint8 difficultyFlag = (randomDungeonId == RANDOM_DUNGEON_NORMAL_TBC || randomDungeonId == RANDOM_DUNGEON_NORMAL_WOTLK) ? 0 : 1;
 
