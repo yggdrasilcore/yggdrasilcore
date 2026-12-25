@@ -53,9 +53,12 @@ enum Spells
 
     // FIGHT
     SPELL_GIFT_OF_THE_HERALD                = 56219,
-    SPELL_CYCLONE_STRIKE                    = 56855,
-    SPELL_LIGHTNING_BOLT                    = 56891,
-    SPELL_THUNDERSHOCK                      = 56926,
+    SPELL_CYCLONE_STRIKE                    = 56855, // Self
+    SPELL_CYCLONE_STRIKE_H                  = 60030,
+    SPELL_LIGHTNING_BOLT                    = 56891, // 40Y
+    SPELL_LIGHTNING_BOLT_H                  = 60032, // 40Y
+    SPELL_THUNDERSHOCK                      = 56926, // 30Y
+    SPELL_THUNDERSHOCK_H                    = 60029  // 30Y
 };
 
 enum Events
@@ -89,7 +92,6 @@ enum SummonGroups
 {
     SUMMON_GROUP_OOC                        = 0,
     SUMMON_GROUP_OOC_TRIGGERS               = 1,
-    SUMMON_GROUP_IC_WORSHIPPERS             = 2
 };
 
 enum Points
@@ -217,7 +219,7 @@ struct boss_jedoga_shadowseeker : public BossAI
 
     void JustSummoned(Creature* summon) override
     {
-        if (summon->EntryEquals(NPC_JEDOGA_CONTROLLER, NPC_TWILIGHT_WORSHIPPER))
+        if (summon->GetEntry() == NPC_JEDOGA_CONTROLLER)
         {
             summons.Summon(summon);
         }
@@ -326,17 +328,6 @@ struct boss_jedoga_shadowseeker : public BossAI
         _JustEngagedWith();
         Talk(SAY_AGGRO);
         ReschedulleCombatEvents();
-
-        std::list<TempSummon*> tempSummons;
-        me->SummonCreatureGroup(SUMMON_GROUP_IC_WORSHIPPERS, &tempSummons);
-        if (!tempSummons.empty())
-        {
-            for (TempSummon* summon : tempSummons)
-            {
-                if (summon)
-                    summon->SetStandState(UNIT_STAND_STATE_KNEEL);
-            }
-        }
     }
 
     void KilledUnit(Unit* who) override
@@ -394,7 +385,7 @@ struct boss_jedoga_shadowseeker : public BossAI
                 me->SetFacingTo(5.66f);
                 if (!summons.empty())
                 {
-                    if (Creature* creature = summons.GetRandomCreatureWithEntry(NPC_TWILIGHT_VOLUNTEER))
+<                    if (Creature* creature = summons.GetRandomCreatureWithEntry(NPC_TWILIGHT_VOLUNTEER))
                     {
                         sacrificeTargetGUID = creature->GetGUID();
                         events.ScheduleEvent(EVENT_JEDGA_START_RITUAL, 3s, 0, PHASE_RITUAL);
@@ -469,7 +460,7 @@ struct boss_jedoga_shadowseeker : public BossAI
                 // Normal phase
                 case EVENT_JEDOGA_CYCLONE:
                 {
-                    DoCastSelf(SPELL_CYCLONE_STRIKE, false);
+                    DoCastSelf(DUNGEON_MODE(SPELL_CYCLONE_STRIKE, SPELL_CYCLONE_STRIKE_H), false);
                     events.Repeat(10s, 14s);
                     break;
                 }
@@ -477,7 +468,7 @@ struct boss_jedoga_shadowseeker : public BossAI
                 {
                     if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 100, true))
                     {
-                        DoCast(pTarget, SPELL_LIGHTNING_BOLT, false);
+                        DoCast(pTarget, DUNGEON_MODE(SPELL_LIGHTNING_BOLT, SPELL_LIGHTNING_BOLT_H), false);
                     }
                     events.Repeat(11s, 15s);
                     break;
@@ -486,7 +477,7 @@ struct boss_jedoga_shadowseeker : public BossAI
                 {
                     if (Unit* pTarget = SelectTarget(SelectTargetMethod::Random, 0, 100, true))
                     {
-                        DoCast(pTarget, SPELL_THUNDERSHOCK, false);
+                        DoCast(pTarget, DUNGEON_MODE(SPELL_THUNDERSHOCK, SPELL_THUNDERSHOCK_H), false);
                     }
 
                     events.Repeat(16s, 22s);
@@ -517,7 +508,12 @@ struct boss_jedoga_shadowseeker : public BossAI
                 }
                 case EVENT_JEDGA_START_RITUAL:
                 {
+<<<<<<< ours
+                    sacraficeTarget_GUID = Ycore::Containers::SelectRandomContainerElement(summons);
+                    if (Creature* volunteer = ObjectAccessor::GetCreature(*me, sacraficeTarget_GUID))
+=======
                     if (Creature* creature = summons.GetRandomCreatureWithEntry(NPC_TWILIGHT_VOLUNTEER))
+>>>>>>> theirs
                     {
                         sacrificeTargetGUID = creature->GetGUID();
                         Talk(SAY_SACRIFICE_1);

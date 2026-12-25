@@ -155,7 +155,7 @@ Creature* SummonList::GetRandomCreatureWithEntry(uint32 entry) const
     if (candidates.empty())
         return nullptr;
 
-    ObjectGuid randomGuid = Acore::Containers::SelectRandomContainerElement(candidates);
+    ObjectGuid randomGuid = Ycore::Containers::SelectRandomContainerElement(candidates);
     return ObjectAccessor::GetCreature(*me, randomGuid);
 }
 
