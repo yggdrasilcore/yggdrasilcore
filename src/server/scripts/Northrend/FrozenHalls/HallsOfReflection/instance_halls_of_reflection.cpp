@@ -508,6 +508,7 @@ public:
                         c->AI()->DoAction(ACTION_START_INTRO);
                     break;
                 case ACTION_START_LK_FIGHT:
+                    SetBossState(DATA_LICH_KING, IN_PROGRESS);
                     IsDuringLKFight = true;
                     DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_RETREATING_TIMED_EVENT);
                     DoStartTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_RETREATING_TIMED_EVENT);
@@ -558,6 +559,7 @@ public:
                         c->SetSpeed(MOVE_RUN, c->GetCreatureTemplate()->speed_run);
                     }
                     IsDuringLKFight = false;
+                    SetBossState(DATA_LICH_KING, FAIL);
                     outroTimer = 0;
                     outroStep = 0;
                     [[fallthrough]];
@@ -566,6 +568,7 @@ public:
                     GO_IceWallGUID.Clear();
                     break;
                 case DATA_LICH_KING:
+                    SetBossState(DATA_LICH_KING, static_cast<EncounterState>(data));
                     if (data == DONE)
                     {
                         EncounterMask |= (1 << DATA_LICH_KING);
