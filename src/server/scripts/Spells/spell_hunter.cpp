@@ -68,6 +68,7 @@ enum HunterSpells
     SPELL_LOCK_AND_LOAD_TRIGGER                     = 56453,
     SPELL_LOCK_AND_LOAD_MARKER                      = 67544,
     SPELL_HUNTER_PET_LEGGINGS_OF_BEAST_MASTERY      = 38297, // Leggings of Beast Mastery
+    SPELL_HUNTER_COBRA_STRIKES_TRIGGERED            = 53257
 };
 
 class spell_hun_check_pet_los : public SpellScript
@@ -919,6 +920,49 @@ class spell_hun_misdirection_proc : public AuraScript
     }
 };
 
+// -53256 - Cobra Strikes (talent)
+class spell_hun_cobra_strikes : public AuraScript
+{
+    PrepareAuraScript(spell_hun_cobra_strikes);
+
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellInfo({ spellInfo->Effects[EFFECT_0].TriggerSpell });
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
+    {
+        PreventDefaultAction();
+
+        SpellInfo const* triggeredSpellInfo = sSpellMgr->GetSpellInfo(aurEff->GetSpellInfo()->Effects[aurEff->GetEffIndex()].TriggerSpell);
+        if (!triggeredSpellInfo)
+            return;
+
+        GetTarget()->CastCustomSpell(triggeredSpellInfo->Id, SPELLVALUE_AURA_STACK, triggeredSpellInfo->StackAmount, GetTarget(), true);
+    }
+
+    void Register() override
+    {
+        OnEffectProc += AuraEffectProcFn(spell_hun_cobra_strikes::HandleProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
+    }
+};
+
+// 53257 - Cobra Strikes (triggered buff)
+class spell_hun_cobra_strikes_triggered : public AuraScript
+{
+    PrepareAuraScript(spell_hun_cobra_strikes_triggered);
+
+    void HandleStackDrop(AuraEffect const* /*aurEff*/, ProcEventInfo& /*eventInfo*/)
+    {
+        ModStackAmount(-1);
+    }
+
+    void Register() override
+    {
+        OnEffectProc += AuraEffectProcFn(spell_hun_cobra_strikes_triggered::HandleStackDrop, EFFECT_0, SPELL_AURA_ADD_FLAT_MODIFIER);
+    }
+};
+
 // 781 - Disengage
 class spell_hun_disengage : public SpellScript
 {
@@ -1376,6 +1420,8 @@ void AddSC_hunter_spell_scripts()
     RegisterSpellScript(spell_hun_aspect_of_the_beast);
     RegisterSpellScript(spell_hun_ascpect_of_the_viper);
     RegisterSpellScript(spell_hun_chimera_shot);
+    RegisterSpellScript(spell_hun_cobra_strikes);
+    RegisterSpellScript(spell_hun_cobra_strikes_triggered);
     RegisterSpellScript(spell_hun_disengage);
     RegisterSpellScript(spell_hun_improved_mend_pet);
     RegisterSpellScript(spell_hun_invigoration);
