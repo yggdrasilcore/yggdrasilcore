@@ -52,7 +52,8 @@ enum MageSpells
     SPELL_MAGE_SUMMON_WATER_ELEMENTAL_PERMANENT  = 70908,
     SPELL_MAGE_SUMMON_WATER_ELEMENTAL_TEMPORARY  = 70907,
     SPELL_MAGE_GLYPH_OF_BLAST_WAVE               = 62126,
-    SPELL_MAGE_FINGERS_OF_FROST                  = 44543
+    SPELL_MAGE_FINGERS_OF_FROST                  = 44543,
+    SPELL_MAGE_MISSILE_BARRAGE_PROC              = 44401
 };
 
 class spell_mage_arcane_blast : public SpellScript
@@ -1033,6 +1034,31 @@ private:
 
 typedef spell_mage_fingers_of_frost_proc_aura spell_mage_fingers_of_frost_proc_aura_script;
 
+// 12536 - Clearcasting
+class spell_mage_clearcasting : public AuraScript
+{
+    PrepareAuraScript(spell_mage_clearcasting);
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        if (!spellInfo)
+            return true;
+
+        // Missile Barrage has priority over Clearcasting for Arcane Missiles
+        if (spellInfo->SpellFamilyName == SPELLFAMILY_MAGE && (spellInfo->SpellFamilyFlags[0] & 0x800))
+            if (GetTarget()->HasAura(SPELL_MAGE_MISSILE_BARRAGE_PROC))
+                return false;
+
+        return true;
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(spell_mage_clearcasting::CheckProc);
+    }
+};
+
 class spell_mage_fingers_of_frost_proc : public AuraScript
 {
     PrepareAuraScript(spell_mage_fingers_of_frost_proc);
@@ -1074,6 +1100,7 @@ void AddSC_mage_spell_scripts()
     RegisterSpellScript(spell_mage_brain_freeze);
     RegisterSpellScript(spell_mage_glyph_of_eternal_water);
     RegisterSpellScript(spell_mage_combustion_proc);
+    RegisterSpellScript(spell_mage_clearcasting);
     RegisterSpellScript(spell_mage_blast_wave);
     RegisterSpellScript(spell_mage_cold_snap);
     RegisterSpellScript(spell_mage_fire_frost_ward);

@@ -3889,19 +3889,12 @@ void Spell::_cast(bool skipCheck)
 
     SendSpellCooldown();
 
-    // CAST SPELL
-    if (modOwner)
-        modOwner->SetSpellModTakingSpell(this, true);
-
     PrepareScriptHitHandlers();
 
     HandleLaunchPhase();
 
     // we must send smsg_spell_go packet before m_castItem delete in TakeCastItem()...
     SendSpellGo();
-
-    if (modOwner)
-        modOwner->SetSpellModTakingSpell(this, false);
 
     if (m_originalCaster)
     {
@@ -3941,9 +3934,6 @@ void Spell::_cast(bool skipCheck)
         Unit::ProcDamageAndSpell(m_originalCaster, m_originalCaster, procAttacker, PROC_FLAG_NONE, procEx, 1, BASE_ATTACK, m_spellInfo, m_triggeredByAuraSpell.spellInfo,
             m_triggeredByAuraSpell.effectIndex, this, nullptr, nullptr, PROC_SPELL_PHASE_CAST);
     }
-
-    if (modOwner)
-        modOwner->SetSpellModTakingSpell(this, true);
 
     bool resetAttackTimers = IsAutoActionResetSpell() && !m_spellInfo->HasAttribute(SPELL_ATTR2_DO_NOT_RESET_COMBAT_TIMERS);
     if (resetAttackTimers)
