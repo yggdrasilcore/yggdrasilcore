@@ -25,8 +25,6 @@
 #include "Player.h"
 #include "naxxramas.h"
 
-<<<<<<< HEAD
-=======
 BossBoundaryData const boundaries =
 {
     /* Arachnid Quarter */
@@ -63,7 +61,6 @@ BossBoundaryData const boundaries =
     { DATA_HEIGAN_BOSS, new RectangleBoundary(2723.0f, 2826.0f, -3736.0f, -3641.0f) }
 };
 
->>>>>>> 105d8daf7 (fix(Scripts/Naxxramas): Build (#24242))
 struct LivingPoisonData
 {
     Position Start {};
