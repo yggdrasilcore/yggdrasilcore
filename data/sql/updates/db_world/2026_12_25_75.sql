@@ -4,5 +4,4 @@ INSERT INTO `creature_equip_template` (`CreatureID`, `ID`, `ItemID1`, `ItemID2`,
 (28912, 1, 38633, 0, 0, 42010);
 
 UPDATE `creature` SET `spawntimesecs` = 60 WHERE (`id1` = 28912) AND (`guid` IN (130354));
-
-UPDATE `creature_template` SET `CreatureImmunitiesId` = -93 WHERE (`entry` = 28912);
+-- CreatureImmunitiesId=-93 (FEAR|HORROR mechanics) is already expressed in this DB via mechanic_immune_mask=8388624 (0x800010) for entry 28912; this core has no creature_immunities table.

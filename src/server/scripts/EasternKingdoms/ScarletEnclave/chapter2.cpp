@@ -303,21 +303,10 @@ public:
                     return;
                 default:
                     break;
-<<<<<<< HEAD
-                }
+<                }
 
                 context.Repeat(20s);
             });
-=======
-                case POINT_ANTI_MAGIC_ZONE:
-                    me->SetStandState(UNIT_STAND_STATE_KNEEL);
-                    Talk(SAY_BREAKOUT2);
-                    DoCastSelf(SPELL_ANTI_MAGIC_ZONE);
-                    break;
-                default:
-                    break;
-            }
->>>>>>> 7bc19c9bc (fix(DB/Creature): immunities, spawn and equipment of Koltira Deathweaver (#25261))
         }
 
         void SummonedCreatureDies(Creature* summon, Unit*) override
