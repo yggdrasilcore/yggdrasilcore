@@ -19858,8 +19858,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     // clearing it the client levitates and never falls.
     if (player && !player->HasFlyAura() && !player->HasIncreaseMountedFlightSpeedAura() && !player->HasHoverAura())
     {
-        if (player->IsLevitating())
-            player->SetDisableGravity(false);
+        player->SetDisableGravity(false);
         player->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_DISABLE_GRAVITY | MOVEMENTFLAG_FLYING);
     }
 
