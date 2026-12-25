@@ -313,19 +313,12 @@ bool AssistDelayEvent::Execute(uint64 /*e_time*/, uint32 /*p_time*/)
                 {
                     assistant->AI()->AttackStart(victim);
 
-<<<<<<< HEAD
                     // When nearby mobs aggro from another mob's initial call for assistance
                     // they inherit the leash queue from the originally engaged NPC (chain leashing).
                     // Attacking one keeps the rest from evading.
-                    if (assistant->GetVictim())
+                    if (assistant->IsEngaged())
                         assistant->SetLeashStatePtr(m_owner->GetLeashStatePtr());
                 }
-=======
-                // When nearby mobs aggro from another mob's initial call for assistance
-                // their leash timers become linked and attacking one will keep the rest from evading.
-                if (assistant->IsEngaged())
-                    assistant->SetLastLeashExtensionTimePtr(m_owner->GetLastLeashExtensionTimePtr());
->>>>>>> e5746fbc8 (fix(Core/Scripts): Fix GetVictim() returning null during JustEngagedWith (#25131))
             }
         }
     }
@@ -2642,8 +2635,6 @@ void Creature::CallForHelp(float radius, Unit* target /*= nullptr*/)
         target = GetThreatMgr().GetCurrentVictim();
     if (!target)
         target = GetThreatMgr().GetAnyTarget();
-    if (!target)
-        target = GetCombatManager().GetAnyTarget();
 
     if (!target)
         return;
