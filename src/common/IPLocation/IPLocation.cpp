@@ -107,7 +107,7 @@ void IpLocationStore::Load()
 
 IpLocationRecord const* IpLocationStore::GetLocationRecord(std::string const& ipAddress) const
 {
-<    uint32 ip;
+    uint32 ip;
 
     try
     {
