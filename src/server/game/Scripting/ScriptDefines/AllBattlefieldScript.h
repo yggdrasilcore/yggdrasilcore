@@ -25,6 +25,7 @@ enum AllBattlefieldHook
 {
     ALLBATTLEFIELDHOOK_ON_BATTLEFIELD_START,
     ALLBATTLEFIELDHOOK_ON_BATTLEFIELD_END,
+    ALLBATTLEFIELDHOOK_ON_BATTLEFIELD_PLAYER_JOIN_WAR,
     ALLBATTLEFIELDHOOK_END
 };
 
@@ -52,6 +53,14 @@ public:
      * @param endByTimer True when the battle ended by timer expiry
      */
     virtual void OnBattlefieldEnd(Battlefield* /*bf*/, bool /*endByTimer*/) { }
+
+    /**
+     * @brief This hook runs when a player joins a Battlefield war
+     *
+     * @param bf Contains information about the Battlefield
+     * @param player Contains information about the Player joining the war
+     */
+    virtual void OnBattlefieldPlayerJoinWar(Battlefield* /*bf*/, Player* /*player*/) { }
 };
 
 // Compatibility for old scripts

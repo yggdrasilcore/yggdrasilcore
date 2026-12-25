@@ -39,3 +39,8 @@ void ScriptMgr::OnBattlefieldEnd(Battlefield* bf, bool endByTimer)
 {
     CALL_ENABLED_HOOKS(AllBattlefieldScript, ALLBATTLEFIELDHOOK_ON_BATTLEFIELD_END, script->OnBattlefieldEnd(bf, endByTimer));
 }
+
+void ScriptMgr::OnBattlefieldPlayerJoinWar(Battlefield* bf, Player* player)
+{
+    CALL_ENABLED_HOOKS(AllBattlefieldScript, ALLBATTLEFIELDHOOK_ON_BATTLEFIELD_PLAYER_JOIN_WAR, script->OnBattlefieldPlayerJoinWar(bf, player));
+}
