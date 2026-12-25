@@ -17,7 +17,6 @@
 
 #include "Battlefield.h"
 #include "BattlefieldMgr.h"
-#include "ScriptMgr.h"
 #include "CellImpl.h"
 #include "CreatureTextMgr.h"
 #include "GameGraveyard.h"
@@ -30,8 +29,8 @@
 #include "MiscPackets.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
+#include "ScriptMgr.h"
 #include "Transport.h"
-#include "World.h"
 #include "WorldPacket.h"
 #include "WorldSessionMgr.h"
 
@@ -41,118 +40,114 @@
 //  see: https://github.com/azerothcore/azerothcore-wotlk/issues/9766
 #include "GridNotifiersImpl.h"
 
-Battlefield::Battlefield() :
-    Timer(0),
-    Enabled(true),
-    Active(false),
-    DefenderTeam(TEAM_NEUTRAL),
-    TypeId(0),
-    BattleId(0),
-    ZoneId(0),
-    MapId(0),
-    BfMap(nullptr),
-    MaxPlayer(0),
-    MinPlayer(0),
-    MinLevel(0),
-    BattleTime(0),
-    NoWarBattleTime(0),
-    RestartAfterCrash(0),
-    TimeForAcceptInvite(20),
-    StartGroupingTimer(0),
-    StartGrouping(false)
+Battlefield::Battlefield()
 {
+    m_Timer = 0;
+    m_IsEnabled = true;
+    m_isActive = false;
+    m_DefenderTeam = TEAM_NEUTRAL;
+
+    m_TypeId = 0;
+    m_BattleId = 0;
+    m_ZoneId = 0;
+    m_Map = nullptr;
+    m_MapId = 0;
+    m_MaxPlayer = 0;
+    m_MinPlayer = 0;
+    m_MinLevel = 0;
+    m_BattleTime = 0;
+    m_NoWarBattleTime = 0;
+    m_RestartAfterCrash = 0;
+    m_TimeForAcceptInvite = 20;
+    m_uiKickDontAcceptTimer = 1000;
+
+    m_uiKickAfkPlayersTimer = 1000;
+
+    m_LastResurectTimer = RESURRECTION_INTERVAL;
+    m_StartGroupingTimer = 0;
+    m_StartGrouping = false;
 }
 
 Battlefield::~Battlefield()
 {
-    for (BfCapturePoint* cp : CapturePoints)
-        delete cp;
+    for (BfCapturePointVector::iterator itr = m_capturePoints.begin(); itr != m_capturePoints.end(); ++itr)
+        delete *itr;
 
-    for (BfGraveyard* gy : GraveyardList)
-        delete gy;
+    for (GraveyardVect::const_iterator itr = m_GraveyardList.begin(); itr != m_GraveyardList.end(); ++itr)
+        delete *itr;
 
-    CapturePoints.clear();
+    m_capturePoints.clear();
 }
 
+// Called when a player enters the zone
 void Battlefield::HandlePlayerEnterZone(Player* player, uint32 /*zone*/)
 {
-    // Allow scripts to adjust the player's effective team or appearance before
-    // any team-based battlefield containers (such as player lists or queues) are updated.
-    sScriptMgr->OnBattlefieldPlayerEnterZone(this, player);
-
     // Xinef: do not invite players on taxi
     if (!player->IsInFlight())
     {
         // If battle is started,
         // If not full of players > invite player to join the war
-        // If full of players > announce to player that BF is full and kick him after a few second if he doesn't leave
+        // If full of players > announce to player that BF is full and kick him after a few second if he desn't leave
         if (IsWarTime())
         {
-            if (HasWarVacancy(player->GetTeamId()))
+            if (m_PlayersInWar[player->GetTeamId()].size() + m_InvitedPlayers[player->GetTeamId()].size() < m_MaxPlayer) // Vacant spaces
                 InvitePlayerToWar(player);
-            else
+            else // No more vacant places
             {
                 /// @todo: Send a packet to announce it to player
-                PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + (player->IsGameMaster() ? 30 * MINUTE : 10);
+                m_PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + (player->IsGameMaster() ? 30 * MINUTE : 10);
                 InvitePlayerToQueue(player);
             }
         }
         else
         {
             // If time left is < 15 minutes invite player to join queue
-            if (Timer <= StartGroupingTimer)
+            if (m_Timer <= m_StartGroupingTimer)
                 InvitePlayerToQueue(player);
         }
     }
 
-    Players[player->GetTeamId()].insert(player->GetGUID());
+    // Add player in the list of player in zone
+    m_players[player->GetTeamId()].insert(player->GetGUID());
     OnPlayerEnterZone(player);
 }
 
+// Called when a player leave the zone
 void Battlefield::HandlePlayerLeaveZone(Player* player, uint32 /*zone*/)
 {
     if (IsWarTime())
     {
         // If the player is participating to the battle
-        if (PlayersInWar[player->GetTeamId()].erase(player->GetGUID()))
+        if (m_PlayersInWar[player->GetTeamId()].find(player->GetGUID()) != m_PlayersInWar[player->GetTeamId()].end())
         {
-            player->GetSession()->SendBfLeaveMessage(BattleId);
+            m_PlayersInWar[player->GetTeamId()].erase(player->GetGUID());
+            player->GetSession()->SendBfLeaveMessage(m_BattleId);
             if (Group* group = player->GetGroup()) // Remove the player from the raid group
                 if (group->isBFGroup())
                     group->RemoveMember(player->GetGUID());
 
             OnPlayerLeaveWar(player);
-            sScriptMgr->OnBattlefieldPlayerLeaveWar(this, player);
         }
     }
 
-    for (BfCapturePoint* cp : CapturePoints)
-        cp->HandlePlayerLeave(player);
+    for (BfCapturePointVector::iterator itr = m_capturePoints.begin(); itr != m_capturePoints.end(); ++itr)
+        (*itr)->HandlePlayerLeave(player);
 
-    InvitedPlayers[player->GetTeamId()].erase(player->GetGUID());
-    PlayersInQueue[player->GetTeamId()].erase(player->GetGUID());
-    PlayersWillBeKick[player->GetTeamId()].erase(player->GetGUID());
-    Players[player->GetTeamId()].erase(player->GetGUID());
+    m_InvitedPlayers[player->GetTeamId()].erase(player->GetGUID());
+    m_PlayersWillBeKick[player->GetTeamId()].erase(player->GetGUID());
+    m_players[player->GetTeamId()].erase(player->GetGUID());
     SendRemoveWorldStates(player);
     RemovePlayerFromResurrectQueue(player->GetGUID());
     OnPlayerLeaveZone(player);
-    // Scripts must restore player->GetTeamId() here (e.g. ClearFakePlayer).
-    // All Battlefield data-structure cleanup above has already completed using
-    // the assigned team, so it is safe to restore the real team now.
-    sScriptMgr->OnBattlefieldPlayerLeaveZone(this, player);
 }
 
 bool Battlefield::Update(uint32 diff)
 {
-    if (Timer <= diff)
+    if (m_Timer <= diff)
     {
-        uint32 sessionLimit = sWorld->getIntConfig(CONFIG_WINTERGRASP_SKIP_BATTLE_SESSION_COUNT);
-        bool tooManySessions = sessionLimit && !IsWarTime()
-            && sWorldSessionMgr->GetActiveSessionCount() > sessionLimit;
-
-        if (!IsEnabled() || tooManySessions)
+        if (!IsEnabled() || (!IsWarTime() && sWorldSessionMgr->GetActiveSessionCount() > 3500)) // if WG is disabled or there is more than 3500 connections, switch automaticly
         {
-            Active = true;
+            m_isActive = true;
             EndBattle(false);
             return false;
         }
@@ -163,72 +158,159 @@ bool Battlefield::Update(uint32 diff)
             StartBattle();
     }
     else
-        Timer -= diff;
+        m_Timer -= diff;
 
     if (!IsEnabled())
         return false;
 
     // Invite players a few minutes before the battle's beginning
-    if (!IsWarTime() && !StartGrouping && Timer <= StartGroupingTimer)
+    if (!IsWarTime() && !m_StartGrouping && m_Timer <= m_StartGroupingTimer)
     {
-        StartGrouping = true;
+        m_StartGrouping = true;
         InvitePlayersInZoneToQueue();
         OnStartGrouping();
         SendUpdateWorldStates();
     }
 
-    _scheduler.Update(diff);
-
-    bool objectiveChanged = false;
+    bool objective_changed = false;
     if (IsWarTime())
     {
-        for (BfCapturePoint* cp : CapturePoints)
-            if (cp->Update(diff))
-                objectiveChanged = true;
+        if (m_uiKickAfkPlayersTimer <= diff)
+        {
+            m_uiKickAfkPlayersTimer = 20000;
+            KickAfkPlayers();
+        }
+        else
+            m_uiKickAfkPlayersTimer -= diff;
+
+        // Kick players who chose not to accept invitation to the battle
+        if (m_uiKickDontAcceptTimer <= diff)
+        {
+            time_t now = GameTime::GetGameTime().count();
+            for (int team = 0; team < 2; team++)
+            {
+                // Snapshot: KickPlayerFromBattlefield teleports, which routes back
+                // through HandlePlayerLeaveZone and mutates this map.
+                PlayerTimerMap invitedCopy(m_InvitedPlayers[team]);
+                for (PlayerTimerMap::const_iterator itr = invitedCopy.begin(); itr != invitedCopy.end(); ++itr)
+                    if (itr->second <= now)
+                    {
+                        if (Player* player = ObjectAccessor::FindPlayer(itr->first))
+                            if (player->IsInWorld() && player->GetZoneId() != m_ZoneId)
+                                player->GetSession()->SendBfLeaveMessage(m_BattleId, BFLeaveReason(4));
+                        KickPlayerFromBattlefield(itr->first);
+                    }
+            }
+
+            for (int team = 0; team < 2; team++)
+                for (PlayerTimerMap::iterator itr = m_InvitedPlayers[team].begin(); itr != m_InvitedPlayers[team].end();)
+                {
+                    if (itr->second <= now)
+                        itr = m_InvitedPlayers[team].erase(itr);
+                    else
+                        ++itr;
+                }
+
+            InvitePlayersInZoneToWar();
+            for (int team = 0; team < 2; team++)
+            {
+                // Snapshot: KickPlayerFromBattlefield teleports, which routes back
+                // through HandlePlayerLeaveZone and mutates this map.
+                PlayerTimerMap kickCopy(m_PlayersWillBeKick[team]);
+                for (PlayerTimerMap::const_iterator itr = kickCopy.begin(); itr != kickCopy.end(); ++itr)
+                    if (itr->second <= now)
+                        KickPlayerFromBattlefield(itr->first);
+            }
+            m_uiKickDontAcceptTimer = 5000;
+        }
+        else
+            m_uiKickDontAcceptTimer -= diff;
+
+        for (BfCapturePointVector::iterator itr = m_capturePoints.begin(); itr != m_capturePoints.end(); ++itr)
+            if ((*itr)->Update(diff))
+                objective_changed = true;
     }
 
-    return objectiveChanged;
+    if (m_LastResurectTimer <= diff)
+    {
+        for (uint8 i = 0; i < m_GraveyardList.size(); i++)
+            if (GetGraveyardById(i))
+                m_GraveyardList[i]->Resurrect();
+        m_LastResurectTimer = RESURRECTION_INTERVAL;
+    }
+    else
+        m_LastResurectTimer -= diff;
+
+    return objective_changed;
 }
 
 void Battlefield::InvitePlayersInZoneToQueue()
 {
-    ForEachPlayerInZone([this](Player* player) { InvitePlayerToQueue(player); });
+    for (uint8 team = 0; team < 2; ++team)
+    {
+        GuidUnorderedSet zoneCopy(m_players[team]);
+        for (ObjectGuid const& playerGuid : zoneCopy)
+        {
+            Player* player = ObjectAccessor::FindPlayer(playerGuid);
+            if (!player || !player->IsInWorld())
+                continue;
+            InvitePlayerToQueue(player);
+        }
+    }
 }
 
 void Battlefield::InvitePlayerToQueue(Player* player)
 {
-    if (PlayersInQueue[player->GetTeamId()].count(player->GetGUID()))
+    if (m_PlayersInQueue[player->GetTeamId()].count(player->GetGUID()))
         return;
 
-    if (PlayersInQueue[player->GetTeamId()].size() <= MinPlayer || PlayersInQueue[GetOtherTeam(player->GetTeamId())].size() >= MinPlayer)
-        player->GetSession()->SendBfInvitePlayerToQueue(BattleId);
+    if (m_PlayersInQueue[player->GetTeamId()].size() <= m_MinPlayer || m_PlayersInQueue[GetOtherTeam(player->GetTeamId())].size() >= m_MinPlayer)
+        player->GetSession()->SendBfInvitePlayerToQueue(m_BattleId);
 }
 
 void Battlefield::InvitePlayersInQueueToWar()
 {
     for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
     {
-        GuidUnorderedSet copy(PlayersInQueue[team]);
-        for (ObjectGuid const& guid : copy)
-            if (Player* player = ObjectAccessor::FindPlayer(guid))
-                if (HasWarVacancy(player->GetTeamId()))
+        GuidUnorderedSet copy(m_PlayersInQueue[team]);
+        for (GuidUnorderedSet::const_iterator itr = copy.begin(); itr != copy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            {
+                if (m_PlayersInWar[player->GetTeamId()].size() + m_InvitedPlayers[player->GetTeamId()].size() < m_MaxPlayer)
                     InvitePlayerToWar(player);
-        PlayersInQueue[team].clear();
+                else
+                {
+                    //Full
+                }
+            }
+        }
+        m_PlayersInQueue[team].clear();
     }
 }
 
 void Battlefield::InvitePlayersInZoneToWar()
 {
-    ForEachPlayerInZone([this](Player* player)
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
     {
-        if (IsPlayerInWarOrInvited(player))
-            return;
-
-        if (HasWarVacancy(player->GetTeamId()))
-            InvitePlayerToWar(player);
-        else if (!PlayersWillBeKick[player->GetTeamId()].count(player->GetGUID())) // Battlefield is full of players
-            PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + 10;
-    });
+        GuidUnorderedSet zoneCopy(m_players[team]);
+        for (GuidUnorderedSet::const_iterator itr = zoneCopy.begin(); itr != zoneCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            {
+                if (m_PlayersInWar[player->GetTeamId()].count(player->GetGUID()) || m_InvitedPlayers[player->GetTeamId()].count(player->GetGUID()))
+                    continue;
+                if (m_PlayersInWar[player->GetTeamId()].size() + m_InvitedPlayers[player->GetTeamId()].size() < m_MaxPlayer)
+                    InvitePlayerToWar(player);
+                else if (m_PlayersWillBeKick[player->GetTeamId()].count(player->GetGUID()) == 0)// Battlefield is full of players
+                    m_PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + 10;
+            }
+        }
+    }
 }
 
 void Battlefield::InvitePlayerToWar(Player* player)
@@ -242,27 +324,25 @@ void Battlefield::InvitePlayerToWar(Player* player)
 
     if (player->InBattleground())
     {
-        PlayersInQueue[player->GetTeamId()].erase(player->GetGUID());
+        m_PlayersInQueue[player->GetTeamId()].erase(player->GetGUID());
         return;
     }
 
     // If the player does not match minimal level requirements for the battlefield, kick him
-    if (player->GetLevel() < MinLevel)
+    if (player->GetLevel() < m_MinLevel)
     {
-        if (!PlayersWillBeKick[player->GetTeamId()].count(player->GetGUID()))
-            PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + 10;
+        if (m_PlayersWillBeKick[player->GetTeamId()].count(player->GetGUID()) == 0)
+            m_PlayersWillBeKick[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + 10;
         return;
     }
 
     // Check if player is not already in war
-    if (IsPlayerInWarOrInvited(player))
+    if (m_PlayersInWar[player->GetTeamId()].count(player->GetGUID()) || m_InvitedPlayers[player->GetTeamId()].count(player->GetGUID()))
         return;
 
-    sScriptMgr->OnBattlefieldBeforeInvitePlayerToWar(this, player);
-
-    PlayersWillBeKick[player->GetTeamId()].erase(player->GetGUID());
-    InvitedPlayers[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + TimeForAcceptInvite;
-    player->GetSession()->SendBfInvitePlayerToWar(BattleId, ZoneId, TimeForAcceptInvite);
+    m_PlayersWillBeKick[player->GetTeamId()].erase(player->GetGUID());
+    m_InvitedPlayers[player->GetTeamId()][player->GetGUID()] = GameTime::GetGameTime().count() + m_TimeForAcceptInvite;
+    player->GetSession()->SendBfInvitePlayerToWar(m_BattleId, m_ZoneId, m_TimeForAcceptInvite);
 }
 
 void Battlefield::InitStalker(uint32 entry, float x, float y, float z, float o)
@@ -270,69 +350,53 @@ void Battlefield::InitStalker(uint32 entry, float x, float y, float z, float o)
     if (Creature* creature = SpawnCreature(entry, x, y, z, o, TEAM_NEUTRAL))
         StalkerGuid = creature->GetGUID();
     else
-        LOG_ERROR("bg.battlefield", "Battlefield::InitStalker: could not spawn Stalker (Creature entry {}), zone messages will be unavailable", entry);
-}
-
-bool Battlefield::IsPlayerInWarOrInvited(Player* player) const
-{
-    TeamId teamId = player->GetTeamId();
-    return PlayersInWar[teamId].count(player->GetGUID()) || InvitedPlayers[teamId].count(player->GetGUID());
+        LOG_ERROR("bg.battlefield", "Battlefield::InitStalker: could not spawn Stalker (Creature entry {}), zone messeges will be un-available", entry);
 }
 
 void Battlefield::KickAfkPlayers()
 {
-    ForEachPlayerInWar([this](Player* player)
+    // xinef: optimization, dont lookup player twice
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
     {
-        if (player->isAFK() && player->GetZoneId() == GetZoneId() && !player->IsGameMaster())
-            player->TeleportTo(KickPosition);
-    });
+        // Snapshot: TeleportTo routes back through HandlePlayerLeaveZone
+        // and mutates m_PlayersInWar.
+        GuidUnorderedSet warCopy(m_PlayersInWar[team]);
+        for (GuidUnorderedSet::const_iterator itr = warCopy.begin(); itr != warCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            if (player->isAFK() && player->GetZoneId() == GetZoneId() && !player->IsGameMaster())
+                player->TeleportTo(KickPosition);
+        }
+    }
 }
 
 void Battlefield::KickPlayerFromBattlefield(ObjectGuid guid)
 {
     if (Player* player = ObjectAccessor::FindPlayer(guid))
-        if (player->GetZoneId() == GetZoneId() && !player->IsGameMaster()
-            && !PlayersInWar[player->GetTeamId()].count(guid))
+    {
+        if (player->IsInWorld() && player->GetZoneId() == GetZoneId() && !player->IsGameMaster())
+        {
+            player->GetSession()->SendBfLeaveMessage(m_BattleId, BF_LEAVE_REASON_EXITED);
             player->TeleportTo(KickPosition);
+        }
+    }
 }
 
 void Battlefield::StartBattle()
 {
-    if (Active)
+    if (m_isActive)
         return;
 
-    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
+    for (int team = 0; team < PVP_TEAMS_COUNT; team++)
     {
-        PlayersInWar[team].clear();
-        Groups[team].clear();
+        m_PlayersInWar[team].clear();
+        m_Groups[team].clear();
     }
 
-    Timer = BattleTime;
-    Active = true;
-
-    // Schedule war-only periodic timers
-    _scheduler.Schedule(1s, BATTLEFIELD_TIMER_GROUP_WAR, [this](TaskContext context)
-    {
-        KickAfkPlayers();
-        context.Repeat(20s);
-    });
-
-    _scheduler.Schedule(1s, BATTLEFIELD_TIMER_GROUP_WAR, [this](TaskContext context)
-    {
-        time_t now = GameTime::GetGameTime().count();
-        for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
-            for (PlayerTimerMap::value_type const& pair : InvitedPlayers[team])
-                if (pair.second <= now)
-                    KickPlayerFromBattlefield(pair.first);
-
-        InvitePlayersInZoneToWar();
-        for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
-            for (PlayerTimerMap::value_type const& pair : PlayersWillBeKick[team])
-                if (pair.second <= now)
-                    KickPlayerFromBattlefield(pair.first);
-
-        context.Repeat(5s);
-    });
+    m_Timer = m_BattleTime;
+    m_isActive = true;
 
     InvitePlayersInZoneToWar();
     InvitePlayersInQueueToWar();
@@ -341,19 +405,19 @@ void Battlefield::StartBattle()
 
     OnBattleStart();
 
+    sScriptMgr->OnBattlefieldStart(this);
+
     SendUpdateWorldStates();
 }
 
 void Battlefield::EndBattle(bool endByTimer)
 {
-    if (!Active)
+    if (!m_isActive)
         return;
 
-    Active = false;
+    m_isActive = false;
 
-    _scheduler.CancelGroup(BATTLEFIELD_TIMER_GROUP_WAR);
-
-    StartGrouping = false;
+    m_StartGrouping = false;
 
     if (!endByTimer)
         SetDefenderTeam(GetAttackerTeam());
@@ -365,44 +429,56 @@ void Battlefield::EndBattle(bool endByTimer)
 
     OnBattleEnd(endByTimer);
 
+    sScriptMgr->OnBattlefieldEnd(this, endByTimer);
+
+    // Unmark battlefield group to prevent it from becoming stale 
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
+    {
+        for (GuidUnorderedSet::const_iterator itr = m_Groups[team].begin(); itr != m_Groups[team].end(); ++itr)
+            if (Group* group = sGroupMgr->GetGroupByGUID(itr->GetCounter()))
+                group->SetBattlefieldGroup(nullptr);
+
+        m_Groups[team].clear();
+    }
+
     // Reset battlefield timer
-    Timer = NoWarBattleTime;
+    m_Timer = m_NoWarBattleTime;
     SendInitWorldStatesToAll();
     SendUpdateWorldStates();
 }
 
-void Battlefield::DoPlaySoundToAll(uint32 soundId)
+void Battlefield::DoPlaySoundToAll(uint32 SoundID)
 {
-    BroadcastPacketToWar(WorldPackets::Misc::Playsound(soundId).Write());
+    BroadcastPacketToWar(WorldPackets::Misc::Playsound(SoundID).Write());
 }
 
 bool Battlefield::HasPlayer(Player* player) const
 {
-    return Players[player->GetTeamId()].find(player->GetGUID()) != Players[player->GetTeamId()].end();
+    return m_players[player->GetTeamId()].find(player->GetGUID()) != m_players[player->GetTeamId()].end();
 }
 
 // Called in WorldSession::HandleBfQueueInviteResponse
 void Battlefield::PlayerAcceptInviteToQueue(Player* player)
 {
     // Add player in queue
-    PlayersInQueue[player->GetTeamId()].insert(player->GetGUID());
+    m_PlayersInQueue[player->GetTeamId()].insert(player->GetGUID());
     // Send notification
-    player->GetSession()->SendBfQueueInviteResponse(BattleId, ZoneId);
+    player->GetSession()->SendBfQueueInviteResponse(m_BattleId, m_ZoneId);
 }
 
 // Called in WorldSession::HandleBfExitRequest
 void Battlefield::AskToLeaveQueue(Player* player)
 {
     // Remove player from queue
-    PlayersInQueue[player->GetTeamId()].erase(player->GetGUID());
+    m_PlayersInQueue[player->GetTeamId()].erase(player->GetGUID());
     // Send notification
-    player->GetSession()->SendBfLeaveMessage(BattleId, BF_LEAVE_REASON_CLOSE);
+    player->GetSession()->SendBfLeaveMessage(m_BattleId, BF_LEAVE_REASON_CLOSE);
 }
 
 // Called in WorldSession::HandleHearthAndResurrect
 void Battlefield::PlayerAskToLeave(Player* player)
 {
-    // Player leaving Wintergrasp, teleport to homebind position.
+    // Player leaving Wintergrasp, teleport to homebind possition.
     player->TeleportTo(player->m_homebindMapId, player->m_homebindX, player->m_homebindY, player->m_homebindZ, player->GetOrientation());
 }
 
@@ -412,45 +488,88 @@ void Battlefield::PlayerAcceptInviteToWar(Player* player)
     if (!IsWarTime())
         return;
 
-    sScriptMgr->OnBattlefieldPlayerJoinWar(this, player);
-
     if (AddOrSetPlayerToCorrectBfGroup(player))
     {
-        player->GetSession()->SendBfEntered(BattleId);
-        PlayersInWar[player->GetTeamId()].insert(player->GetGUID());
-        InvitedPlayers[player->GetTeamId()].erase(player->GetGUID());
+        player->GetSession()->SendBfEntered(m_BattleId);
+        m_PlayersInWar[player->GetTeamId()].insert(player->GetGUID());
+        m_InvitedPlayers[player->GetTeamId()].erase(player->GetGUID());
 
         if (player->isAFK())
             player->ToggleAFK();
 
-        OnPlayerJoinWar(player);
+        OnPlayerJoinWar(player);                               //for scripting
     }
 }
 
 void Battlefield::TeamCastSpell(TeamId team, int32 spellId)
 {
-    ForEachPlayerInWar(team, [spellId](Player* player)
+    if (spellId > 0)
     {
-        if (spellId > 0)
+        GuidUnorderedSet warCopy(m_PlayersInWar[team]);
+        for (GuidUnorderedSet::const_iterator itr = warCopy.begin(); itr != warCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
             player->CastSpell(player, uint32(spellId), true);
-        else
+        }
+    }
+    else
+    {
+        GuidUnorderedSet warCopy(m_PlayersInWar[team]);
+        for (GuidUnorderedSet::const_iterator itr = warCopy.begin(); itr != warCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
             player->RemoveAuraFromStack(uint32(-spellId));
-    });
+        }
+    }
 }
 
 void Battlefield::BroadcastPacketToZone(WorldPacket const* data) const
 {
-    ForEachPlayerInZone([data](Player* player) { player->SendDirectMessage(data); });
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
+    {
+        GuidUnorderedSet zoneCopy(m_players[team]);
+        for (GuidUnorderedSet::const_iterator itr = zoneCopy.begin(); itr != zoneCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            player->GetSession()->SendPacket(data);
+        }
+    }
 }
 
 void Battlefield::BroadcastPacketToQueue(WorldPacket const* data) const
 {
-    ForEachPlayerInQueue([data](Player* player) { player->SendDirectMessage(data); });
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
+    {
+        GuidUnorderedSet queueCopy(m_PlayersInQueue[team]);
+        for (GuidUnorderedSet::const_iterator itr = queueCopy.begin(); itr != queueCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            player->GetSession()->SendPacket(data);
+        }
+    }
 }
 
 void Battlefield::BroadcastPacketToWar(WorldPacket const* data) const
 {
-    ForEachPlayerInWar([data](Player* player) { player->SendDirectMessage(data); });
+    for (uint8 team = 0; team < PVP_TEAMS_COUNT; ++team)
+    {
+        GuidUnorderedSet warCopy(m_PlayersInWar[team]);
+        for (GuidUnorderedSet::const_iterator itr = warCopy.begin(); itr != warCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            player->GetSession()->SendPacket(data);
+        }
+    }
 }
 
 void Battlefield::SendWarning(uint8 id, WorldObject const* target /*= nullptr*/)
@@ -461,7 +580,17 @@ void Battlefield::SendWarning(uint8 id, WorldObject const* target /*= nullptr*/)
 
 void Battlefield::SendUpdateWorldState(uint32 field, uint32 value)
 {
-    ForEachPlayerInZone([field, value](Player* player) { player->SendUpdateWorldState(field, value); });
+    for (uint8 i = 0; i < PVP_TEAMS_COUNT; ++i)
+    {
+        GuidUnorderedSet zoneCopy(m_players[i]);
+        for (GuidUnorderedSet::iterator itr = zoneCopy.begin(); itr != zoneCopy.end(); ++itr)
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            player->SendUpdateWorldState(field, value);
+        }
+    }
 }
 
 void Battlefield::RegisterZone(uint32 zoneId)
@@ -495,20 +624,37 @@ void Battlefield::ShowNpc(Creature* creature, bool aggressive)
     }
 }
 
-Group* Battlefield::GetFreeBfRaid(TeamId teamId)
+void Battlefield::ShowWGNpc(Creature* creature, bool aggressive) // Clone of ShowNpc but without instant respawn, for WG
 {
-    for (ObjectGuid const& guid : Groups[teamId])
-        if (Group* group = sGroupMgr->GetGroupByGUID(guid.GetCounter()))
+    creature->SetPhaseMask(1, false);
+    creature->SetVisible(true);
+    creature->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
+    if (aggressive)
+        creature->SetReactState(REACT_AGGRESSIVE);
+    else
+    {
+        creature->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+        creature->SetReactState(REACT_PASSIVE);
+    }
+}
+
+// ****************************************************
+// ******************* Group System *******************
+// ****************************************************
+Group* Battlefield::GetFreeBfRaid(TeamId TeamId)
+{
+    for (GuidUnorderedSet::const_iterator itr = m_Groups[TeamId].begin(); itr != m_Groups[TeamId].end(); ++itr)
+        if (Group* group = sGroupMgr->GetGroupByGUID(itr->GetCounter()))
             if (!group->IsFull())
                 return group;
 
     return nullptr;
 }
 
-Group* Battlefield::GetGroupPlayer(ObjectGuid guid, TeamId teamId)
+Group* Battlefield::GetGroupPlayer(ObjectGuid guid, TeamId TeamId)
 {
-    for (ObjectGuid const& groupGuid : Groups[teamId])
-        if (Group* group = sGroupMgr->GetGroupByGUID(groupGuid.GetCounter()))
+    for (GuidUnorderedSet::const_iterator itr = m_Groups[TeamId].begin(); itr != m_Groups[TeamId].end(); ++itr)
+        if (Group* group = sGroupMgr->GetGroupByGUID(itr->GetCounter()))
             if (group->IsMember(guid))
                 return group;
 
@@ -533,7 +679,7 @@ bool Battlefield::AddOrSetPlayerToCorrectBfGroup(Player* player)
         group->SetBattlefieldGroup(this);
         group->Create(player);
         sGroupMgr->AddGroup(group);
-        Groups[player->GetTeamId()].insert(group->GetGUID());
+        m_Groups[player->GetTeamId()].insert(group->GetGUID());
     }
     else if (group->IsMember(player->GetGUID()))
     {
@@ -546,12 +692,21 @@ bool Battlefield::AddOrSetPlayerToCorrectBfGroup(Player* player)
     return true;
 }
 
+//***************End of Group System*******************
+
+//*****************************************************
+//***************Spirit Guide System*******************
+//*****************************************************
+
+//--------------------
+//-Battlefield Method-
+//--------------------
 BfGraveyard* Battlefield::GetGraveyardById(uint32 id) const
 {
-    if (id < GraveyardList.size())
+    if (id < m_GraveyardList.size())
     {
-        if (GraveyardList[id])
-            return GraveyardList[id];
+        if (m_GraveyardList[id])
+            return m_GraveyardList[id];
         else
             LOG_ERROR("bg.battlefield", "Battlefield::GetGraveyardById Id:{} not existed", id);
     }
@@ -565,19 +720,19 @@ GraveyardStruct const* Battlefield::GetClosestGraveyard(Player* player)
 {
     BfGraveyard* closestGY = nullptr;
     float maxdist = -1;
-    for (BfGraveyard* gy : GraveyardList)
+    for (uint8 i = 0; i < m_GraveyardList.size(); i++)
     {
-        if (!gy)
-            continue;
-
-        if (gy->GetControlTeamId() != player->GetTeamId())
-            continue;
-
-        float dist = gy->GetDistance(player);
-        if (dist < maxdist || maxdist < 0)
+        if (m_GraveyardList[i])
         {
-            closestGY = gy;
-            maxdist = dist;
+            if (m_GraveyardList[i]->GetControlTeamId() != player->GetTeamId())
+                continue;
+
+            float dist = m_GraveyardList[i]->GetDistance(player);
+            if (dist < maxdist || maxdist < 0)
+            {
+                closestGY = m_GraveyardList[i];
+                maxdist = dist;
+            }
         }
     }
 
@@ -589,14 +744,14 @@ GraveyardStruct const* Battlefield::GetClosestGraveyard(Player* player)
 
 void Battlefield::AddPlayerToResurrectQueue(ObjectGuid npcGuid, ObjectGuid playerGuid)
 {
-    for (BfGraveyard* gy : GraveyardList)
+    for (uint8 i = 0; i < m_GraveyardList.size(); i++)
     {
-        if (!gy)
+        if (!m_GraveyardList[i])
             continue;
 
-        if (gy->HasNpc(npcGuid))
+        if (m_GraveyardList[i]->HasNpc(npcGuid))
         {
-            gy->AddPlayer(playerGuid);
+            m_GraveyardList[i]->AddPlayer(playerGuid);
             break;
         }
     }
@@ -604,42 +759,44 @@ void Battlefield::AddPlayerToResurrectQueue(ObjectGuid npcGuid, ObjectGuid playe
 
 void Battlefield::RemovePlayerFromResurrectQueue(ObjectGuid playerGuid)
 {
-    for (BfGraveyard* gy : GraveyardList)
+    for (uint8 i = 0; i < m_GraveyardList.size(); i++)
     {
-        if (!gy)
+        if (!m_GraveyardList[i])
             continue;
 
-        if (gy->HasPlayer(playerGuid))
+        if (m_GraveyardList[i]->HasPlayer(playerGuid))
         {
-            gy->RemovePlayer(playerGuid);
+            m_GraveyardList[i]->RemovePlayer(playerGuid);
             break;
         }
     }
 }
 
-void Battlefield::SendAreaSpiritHealerQueryOpcode(Player* player, ObjectGuid const& guid)
+void Battlefield::SendAreaSpiritHealerQueryOpcode(Player* player, const ObjectGuid& guid)
 {
     WorldPacket data(SMSG_AREA_SPIRIT_HEALER_TIME, 12);
-    Milliseconds remaining = _scheduler.GetNextGroupOccurrence(BATTLEFIELD_TIMER_GROUP_RESURRECT);
-    uint32 time = static_cast<uint32>(std::clamp(remaining,
-        Milliseconds::zero(), Milliseconds(RESURRECTION_INTERVAL)).count());
+    uint32 time = m_LastResurectTimer;  // resurrect every 30 seconds
 
     data << guid << time;
     ASSERT(player);
-    player->SendDirectMessage(&data);
+    player->GetSession()->SendPacket(&data);
 }
 
-BfGraveyard::BfGraveyard(Battlefield* bf) :
-    ControlTeam(TEAM_NEUTRAL),
-    GraveyardId(0),
-    Bf(bf)
+// ----------------------
+// - BfGraveyard Method -
+// ----------------------
+BfGraveyard::BfGraveyard(Battlefield* battlefield)
 {
+    m_Bf = battlefield;
+    m_GraveyardId = 0;
+    m_ControlTeam = TEAM_NEUTRAL;
+    m_ResurrectQueue.clear();
 }
 
 void BfGraveyard::Initialize(TeamId startControl, uint32 graveyardId)
 {
-    ControlTeam = startControl;
-    GraveyardId = graveyardId;
+    m_ControlTeam = startControl;
+    m_GraveyardId = graveyardId;
 }
 
 void BfGraveyard::SetSpirit(Creature* spirit, TeamId team)
@@ -650,21 +807,21 @@ void BfGraveyard::SetSpirit(Creature* spirit, TeamId team)
         return;
     }
 
-    SpiritGuide[team] = spirit->GetGUID();
+    m_SpiritGuide[team] = spirit->GetGUID();
     spirit->SetReactState(REACT_PASSIVE);
 }
 
 float BfGraveyard::GetDistance(Player* player)
 {
-    GraveyardStruct const* safeLoc = sGraveyard->GetGraveyard(GraveyardId);
+    const GraveyardStruct* safeLoc = sGraveyard->GetGraveyard(m_GraveyardId);
     return player->GetDistance2d(safeLoc->x, safeLoc->y);
 }
 
 void BfGraveyard::AddPlayer(ObjectGuid playerGuid)
 {
-    if (!ResurrectQueue.count(playerGuid))
+    if (!m_ResurrectQueue.count(playerGuid))
     {
-        ResurrectQueue.insert(playerGuid);
+        m_ResurrectQueue.insert(playerGuid);
 
         if (Player* player = ObjectAccessor::FindPlayer(playerGuid))
             player->CastSpell(player, SPELL_WAITING_FOR_RESURRECT, true);
@@ -673,7 +830,7 @@ void BfGraveyard::AddPlayer(ObjectGuid playerGuid)
 
 void BfGraveyard::RemovePlayer(ObjectGuid playerGuid)
 {
-    ResurrectQueue.erase(ResurrectQueue.find(playerGuid));
+    m_ResurrectQueue.erase(m_ResurrectQueue.find(playerGuid));
 
     if (Player* player = ObjectAccessor::FindPlayer(playerGuid))
         player->RemoveAurasDueToSpell(SPELL_WAITING_FOR_RESURRECT);
@@ -681,22 +838,22 @@ void BfGraveyard::RemovePlayer(ObjectGuid playerGuid)
 
 void BfGraveyard::Resurrect()
 {
-    if (ResurrectQueue.empty())
+    if (m_ResurrectQueue.empty())
         return;
 
-    for (ObjectGuid const& guid : ResurrectQueue)
+    GuidUnorderedSet resurrectCopy(m_ResurrectQueue);
+    for (GuidUnorderedSet::const_iterator itr = resurrectCopy.begin(); itr != resurrectCopy.end(); ++itr)
     {
         // Get player object from his guid
-        Player* player = ObjectAccessor::FindPlayer(guid);
-        if (!player)
+        Player* player = ObjectAccessor::FindPlayer(*itr);
+        if (!player || !player->IsInWorld())
             continue;
 
-        // Check if the player is in world and on the good graveyard
-        if (player->IsInWorld())
-            if (Unit* spirit = ObjectAccessor::GetCreature(*player, SpiritGuide[ControlTeam]))
-                spirit->CastSpell(spirit, SPELL_SPIRIT_HEAL, true);
+        // Check if the player is on the good graveyard
+        if (Unit* spirit = ObjectAccessor::GetCreature(*player, m_SpiritGuide[m_ControlTeam]))
+            spirit->CastSpell(spirit, SPELL_SPIRIT_HEAL, true);
 
-        // Resurrect player
+        // Resurect player
         player->CastSpell(player, SPELL_RESURRECTION_VISUAL, true);
         player->ResurrectPlayer(1.0f);
         player->CastSpell(player, 6962, true);
@@ -705,36 +862,45 @@ void BfGraveyard::Resurrect()
         player->SpawnCorpseBones(false);
     }
 
-    ResurrectQueue.clear();
+    m_ResurrectQueue.clear();
 }
 
 // For changing graveyard control
 void BfGraveyard::GiveControlTo(TeamId team)
 {
-    ControlTeam = team;
-    // Teleport to other graveyard, players which were on this graveyard
+    m_ControlTeam = team;
+    // Teleport to other graveyard, player witch were on this graveyard
     RelocateDeadPlayers();
 }
 
 void BfGraveyard::RelocateDeadPlayers()
 {
     GraveyardStruct const* closestGrave = nullptr;
-    for (ObjectGuid const& guid : ResurrectQueue)
+    // Snapshot: TeleportTo routes back through RemovePlayerFromResurrectQueue
+    // and mutates m_ResurrectQueue.
+    GuidUnorderedSet resurrectCopy(m_ResurrectQueue);
+    for (GuidUnorderedSet::const_iterator itr = resurrectCopy.begin(); itr != resurrectCopy.end(); ++itr)
     {
-        Player* player = ObjectAccessor::FindPlayer(guid);
-        if (!player)
+        Player* player = ObjectAccessor::FindPlayer(*itr);
+        if (!player || !player->IsInWorld())
             continue;
 
         if (closestGrave)
             player->TeleportTo(player->GetMapId(), closestGrave->x, closestGrave->y, closestGrave->z, player->GetOrientation());
         else
         {
-            closestGrave = Bf->GetClosestGraveyard(player);
+            closestGrave = m_Bf->GetClosestGraveyard(player);
             if (closestGrave)
                 player->TeleportTo(player->GetMapId(), closestGrave->x, closestGrave->y, closestGrave->z, player->GetOrientation());
         }
     }
 }
+
+// *******************************************************
+// *************** End Spirit Guide system ***************
+// *******************************************************
+// ********************** Misc ***************************
+// *******************************************************
 
 Creature* Battlefield::SpawnCreature(uint32 entry, Position pos, TeamId teamId)
 {
@@ -743,7 +909,8 @@ Creature* Battlefield::SpawnCreature(uint32 entry, Position pos, TeamId teamId)
 
 Creature* Battlefield::SpawnCreature(uint32 entry, float x, float y, float z, float o, TeamId teamId)
 {
-    Map* map = sMapMgr->CreateBaseMap(MapId);
+    //Get map object
+    Map* map = sMapMgr->CreateBaseMap(m_MapId);
     if (!map)
     {
         LOG_ERROR("bg.battlefield", "Battlefield::SpawnCreature: Can't create creature entry: {} map not found", entry);
@@ -775,21 +942,24 @@ Creature* Battlefield::SpawnCreature(uint32 entry, float x, float y, float z, fl
     creature->SetSpeed(MOVE_WALK, cinfo->speed_walk);
     creature->SetSpeed(MOVE_RUN, cinfo->speed_run);
 
+    // Set creature in world
     map->AddToMap(creature);
     creature->setActive(true);
 
     return creature;
 }
 
+// Method for spawning gameobject on map
 GameObject* Battlefield::SpawnGameObject(uint32 entry, float x, float y, float z, float o)
 {
-    Map* map = sMapMgr->CreateBaseMap(MapId);
+    // Get map object
+    Map* map = sMapMgr->CreateBaseMap(m_MapId);
     if (!map)
-        return nullptr;
+        return 0;
 
+    // Create gameobject
     GameObject* go = sObjectMgr->IsGameObjectStaticTransport(entry) ? new StaticTransport() : new GameObject();
-    G3D::Quat rotation = G3D::Quat::fromAxisAngleRotation(G3D::Vector3::unitZ(), o);
-    if (!go->Create(map->GenerateLowGuid<HighGuid::GameObject>(), entry, map, PHASEMASK_NORMAL, x, y, z, o, rotation, 100, GO_STATE_READY))
+    if (!go->Create(map->GenerateLowGuid<HighGuid::GameObject>(), entry, map, PHASEMASK_NORMAL, x, y, z, o, G3D::Quat(), 100, GO_STATE_READY))
     {
         LOG_ERROR("sql.sql", "Battlefield::SpawnGameObject: Gameobject template {} not found in database! Battlefield not created!", entry);
         LOG_ERROR("bg.battlefield", "Battlefield::SpawnGameObject: Cannot create gameobject template {}! Battlefield not created!", entry);
@@ -797,6 +967,7 @@ GameObject* Battlefield::SpawnGameObject(uint32 entry, float x, float y, float z
         return nullptr;
     }
 
+    // Add to world
     map->AddToMap(go);
     go->setActive(true);
 
@@ -805,32 +976,35 @@ GameObject* Battlefield::SpawnGameObject(uint32 entry, float x, float y, float z
 
 Creature* Battlefield::GetCreature(ObjectGuid const& guid)
 {
-    if (!BfMap)
+    if (!m_Map)
         return nullptr;
 
-    return BfMap->GetCreature(guid);
+    return m_Map->GetCreature(guid);
 }
 
 GameObject* Battlefield::GetGameObject(ObjectGuid const& guid)
 {
-    if (!BfMap)
+    if (!m_Map)
         return nullptr;
 
-    return BfMap->GetGameObject(guid);
+    return m_Map->GetGameObject(guid);
 }
 
-BfCapturePoint::BfCapturePoint(Battlefield* bf) :
-    MaxValue(0.0f),
-    MinValue(0.0f),
-    MaxSpeed(0),
-    Value(0),
-    Team(TEAM_NEUTRAL),
-    OldState(BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL),
-    State(BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL),
-    NeutralValuePct(0),
-    Bf(bf),
-    CapturePointEntry(0)
+// *******************************************************
+// ******************* CapturePoint **********************
+// *******************************************************
+
+BfCapturePoint::BfCapturePoint(Battlefield* battlefield) : m_Bf(battlefield)
 {
+    m_team = TEAM_NEUTRAL;
+    m_value = 0;
+    m_minValue = 0.0f;
+    m_maxValue = 0.0f;
+    m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL;
+    m_OldState = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL;
+    m_capturePointEntry = 0;
+    m_neutralValuePct = 0;
+    m_maxSpeed = 0;
 }
 
 bool BfCapturePoint::HandlePlayerEnter(Player* player)
@@ -838,10 +1012,10 @@ bool BfCapturePoint::HandlePlayerEnter(Player* player)
     if (GameObject* go = GetCapturePointGo(player))
     {
         player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldState1, 1);
-        player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldstate2, uint32(std::ceil((Value + MaxValue) / (2 * MaxValue) * 100.0f)));
-        player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldstate3, NeutralValuePct);
+        player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldstate2, uint32(std::ceil((m_value + m_maxValue) / (2 * m_maxValue) * 100.0f)));
+        player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldstate3, m_neutralValuePct);
     }
-    return ActivePlayers[player->GetTeamId()].insert(player->GetGUID()).second;
+    return m_activePlayers[player->GetTeamId()].insert(player->GetGUID()).second;
 }
 
 GuidUnorderedSet::iterator BfCapturePoint::HandlePlayerLeave(Player* player)
@@ -849,12 +1023,12 @@ GuidUnorderedSet::iterator BfCapturePoint::HandlePlayerLeave(Player* player)
     if (GameObject* go = GetCapturePointGo(player))
         player->SendUpdateWorldState(go->GetGOInfo()->capturePoint.worldState1, 0);
 
-    GuidUnorderedSet::iterator current = ActivePlayers[player->GetTeamId()].find(player->GetGUID());
+    GuidUnorderedSet::iterator current = m_activePlayers[player->GetTeamId()].find(player->GetGUID());
 
-    if (current == ActivePlayers[player->GetTeamId()].end())
+    if (current == m_activePlayers[player->GetTeamId()].end())
         return current; // return end()
 
-    current = ActivePlayers[player->GetTeamId()].erase(current);
+    current = m_activePlayers[player->GetTeamId()].erase(current);
     return current;
 }
 
@@ -865,16 +1039,23 @@ void BfCapturePoint::SendChangePhase()
         return;
 
     for (uint8 team = 0; team < 2; ++team)
-        for (ObjectGuid const& guid : ActivePlayers[team])  // send to all players present in the area
-            if (Player* player = ObjectAccessor::FindPlayer(guid))
+    {
+        GuidUnorderedSet activeCopy(m_activePlayers[team]);
+        for (GuidUnorderedSet::iterator itr = activeCopy.begin(); itr != activeCopy.end(); ++itr)  // send to all players present in the area
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
             {
                 // send this too, sometimes the slider disappears, dunno why :(
                 player->SendUpdateWorldState(capturePoint->GetGOInfo()->capturePoint.worldState1, 1);
                 // send these updates to only the ones in this objective
-                player->SendUpdateWorldState(capturePoint->GetGOInfo()->capturePoint.worldstate2, (uint32) std::ceil((Value + MaxValue) / (2 * MaxValue) * 100.0f));
+                player->SendUpdateWorldState(capturePoint->GetGOInfo()->capturePoint.worldstate2, (uint32) std::ceil((m_value + m_maxValue) / (2 * m_maxValue) * 100.0f));
                 // send this too, sometimes it resets :S
-                player->SendUpdateWorldState(capturePoint->GetGOInfo()->capturePoint.worldstate3, NeutralValuePct);
+                player->SendUpdateWorldState(capturePoint->GetGOInfo()->capturePoint.worldstate3, m_neutralValuePct);
             }
+        }
+    }
 }
 
 bool BfCapturePoint::SetCapturePointData(GameObject* capturePoint, TeamId team)
@@ -883,10 +1064,10 @@ bool BfCapturePoint::SetCapturePointData(GameObject* capturePoint, TeamId team)
 
     //At first call using TEAM_NEUTRAL as a checker but never using it, after first call we reset the capturepoints to the new winner of the last WG war
     if (team == TEAM_NEUTRAL)
-        team = Team;
+        team = m_team;
     LOG_DEBUG("bg.battlefield", "Creating capture point {}", capturePoint->GetEntry());
 
-    CapturePoint = capturePoint->GetGUID();
+    m_capturePoint = capturePoint->GetGUID();
 
     // check info existence
     GameObjectTemplate const* goinfo = capturePoint->GetGOInfo();
@@ -897,20 +1078,20 @@ bool BfCapturePoint::SetCapturePointData(GameObject* capturePoint, TeamId team)
     }
 
     // get the needed values from goinfo
-    MaxValue = goinfo->capturePoint.maxTime;
-    MaxSpeed = MaxValue / (goinfo->capturePoint.minTime ? goinfo->capturePoint.minTime : 60);
-    NeutralValuePct = goinfo->capturePoint.neutralPercent;
-    MinValue = MaxValue * goinfo->capturePoint.neutralPercent / 100;
-    CapturePointEntry = capturePoint->GetEntry();
+    m_maxValue = goinfo->capturePoint.maxTime;
+    m_maxSpeed = m_maxValue / (goinfo->capturePoint.minTime ? goinfo->capturePoint.minTime : 60);
+    m_neutralValuePct = goinfo->capturePoint.neutralPercent;
+    m_minValue = m_maxValue * goinfo->capturePoint.neutralPercent / 100;
+    m_capturePointEntry = capturePoint->GetEntry();
     if (team == TEAM_ALLIANCE)
     {
-        Value = MaxValue;
-        State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE;
+        m_value = m_maxValue;
+        m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE;
     }
     else
     {
-        Value = -MaxValue;
-        State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE;
+        m_value = -m_maxValue;
+        m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE;
     }
 
     return true;
@@ -922,7 +1103,7 @@ bool BfCapturePoint::DelCapturePoint()
     {
         capturePoint->SetRespawnTime(0);                  // not save respawn time
         capturePoint->Delete();
-        CapturePoint.Clear();
+        m_capturePoint.Clear();
     }
 
     return true;
@@ -930,12 +1111,12 @@ bool BfCapturePoint::DelCapturePoint()
 
 GameObject* BfCapturePoint::GetCapturePointGo()
 {
-    return Bf->GetGameObject(CapturePoint);
+    return m_Bf->GetGameObject(m_capturePoint);
 }
 
 GameObject* BfCapturePoint::GetCapturePointGo(WorldObject* obj)
 {
-    return ObjectAccessor::GetGameObject(*obj, CapturePoint);
+    return ObjectAccessor::GetGameObject(*obj, m_capturePoint);
 }
 
 bool BfCapturePoint::Update(uint32 diff)
@@ -948,107 +1129,118 @@ bool BfCapturePoint::Update(uint32 diff)
 
     for (uint8 team = 0; team < 2; ++team)
     {
-        for (auto itr = ActivePlayers[team].begin(); itr != ActivePlayers[team].end();)
+        for (GuidUnorderedSet::iterator itr = m_activePlayers[team].begin(); itr != m_activePlayers[team].end();)
         {
-            if (Player* player = ObjectAccessor::FindPlayer(*itr))
-                if (!capturePoint->IsWithinDistInMap(player, radius) || !player->IsOutdoorPvPActive())
-                {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            // Drop stale entries for players that already logged out;
+            // HandlePlayerLeave needs a live player for the worldstate update.
+            if (!player || !player->IsInWorld())
+            {
+                if (player)
                     itr = HandlePlayerLeave(player);
-                    continue;
-                }
+                else
+                    itr = m_activePlayers[team].erase(itr);
+                continue;
+            }
+            if (!capturePoint->IsWithinDistInMap(player, radius) || !player->IsOutdoorPvPActive())
+            {
+                itr = HandlePlayerLeave(player);
+                continue;
+            }
 
             ++itr;
         }
     }
 
     std::list<Player*> players;
-    Acore::AnyPlayerInObjectRangeCheck checker(capturePoint, radius);
-    Acore::PlayerListSearcher<Acore::AnyPlayerInObjectRangeCheck> searcher(capturePoint, players, checker);
+    Ycore::AnyPlayerInObjectRangeCheck checker(capturePoint, radius);
+    Ycore::PlayerListSearcher<Ycore::AnyPlayerInObjectRangeCheck> searcher(capturePoint, players, checker);
     Cell::VisitObjects(capturePoint, searcher, radius);
 
-    for (Player* player : players)
-        if (player->IsOutdoorPvPActive())
-            if (ActivePlayers[player->GetTeamId()].insert(player->GetGUID()).second)
-                HandlePlayerEnter(player);
+    for (std::list<Player*>::iterator itr = players.begin(); itr != players.end(); ++itr)
+        if ((*itr)->IsOutdoorPvPActive())
+            if (m_activePlayers[(*itr)->GetTeamId()].insert((*itr)->GetGUID()).second)
+                HandlePlayerEnter(*itr);
 
     // get the difference of numbers
-    float factDiff = ((float) ActivePlayers[0].size() - (float) ActivePlayers[1].size()) * diff / BATTLEFIELD_OBJECTIVE_UPDATE_INTERVAL;
-    if (G3D::fuzzyEq(factDiff, 0.0f))
+    float fact_diff = ((float) m_activePlayers[0].size() - (float) m_activePlayers[1].size()) * diff / BATTLEFIELD_OBJECTIVE_UPDATE_INTERVAL;
+    if (G3D::fuzzyEq(fact_diff, 0.0f))
         return false;
 
-    TeamId challengerId = TEAM_NEUTRAL;
-    float maxDiff = MaxSpeed * diff;
+    TeamId ChallengerId = TEAM_NEUTRAL;
+    float maxDiff = m_maxSpeed * diff;
 
-    if (factDiff < 0)
+    if (fact_diff < 0)
     {
         // horde is in majority, but it's already horde-controlled -> no change
-        if (State == BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE && Value <= -MaxValue)
+        if (m_State == BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE && m_value <= -m_maxValue)
             return false;
 
-        if (factDiff < -maxDiff)
-            factDiff = -maxDiff;
+        if (fact_diff < -maxDiff)
+            fact_diff = -maxDiff;
 
-        challengerId = TEAM_HORDE;
+        ChallengerId = TEAM_HORDE;
     }
     else
     {
         // ally is in majority, but it's already ally-controlled -> no change
-        if (State == BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE && Value >= MaxValue)
+        if (m_State == BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE && m_value >= m_maxValue)
             return false;
 
-        if (factDiff > maxDiff)
-            factDiff = maxDiff;
+        if (fact_diff > maxDiff)
+            fact_diff = maxDiff;
 
-        challengerId = TEAM_ALLIANCE;
+        ChallengerId = TEAM_ALLIANCE;
     }
 
-    float oldValue = Value;
-    TeamId oldTeam = Team;
+    float oldValue = m_value;
+    TeamId oldTeam = m_team;
 
-    OldState = State;
+    m_OldState = m_State;
 
-    Value += factDiff;
+    m_value += fact_diff;
 
-    if (Value < -MinValue)                              // red
+    if (m_value < -m_minValue)                              // red
     {
-        if (Value < -MaxValue)
-            Value = -MaxValue;
-        State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE;
-        Team = TEAM_HORDE;
+        if (m_value < -m_maxValue)
+            m_value = -m_maxValue;
+        m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE;
+        m_team = TEAM_HORDE;
     }
-    else if (Value > MinValue)                          // blue
+    else if (m_value > m_minValue)                          // blue
     {
-        if (Value > MaxValue)
-            Value = MaxValue;
-        State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE;
-        Team = TEAM_ALLIANCE;
+        if (m_value > m_maxValue)
+            m_value = m_maxValue;
+        m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE;
+        m_team = TEAM_ALLIANCE;
     }
-    else if (oldValue * Value <= 0)                     // grey, go through mid point
+    else if (oldValue * m_value <= 0)                       // grey, go through mid point
     {
         // if challenger is ally, then n->a challenge
-        if (challengerId == TEAM_ALLIANCE)
-            State = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_ALLIANCE_CHALLENGE;
+        if (ChallengerId == TEAM_ALLIANCE)
+            m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_ALLIANCE_CHALLENGE;
         // if challenger is horde, then n->h challenge
-        else if (challengerId == TEAM_HORDE)
-            State = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_HORDE_CHALLENGE;
-        Team = TEAM_NEUTRAL;
+        else if (ChallengerId == TEAM_HORDE)
+            m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_HORDE_CHALLENGE;
+        m_team = TEAM_NEUTRAL;
     }
-    else                                                // grey, did not go through mid point
+    else                                                    // grey, did not go through mid point
     {
         // old phase and current are on the same side, so one team challenges the other
-        if (challengerId == TEAM_ALLIANCE && (OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE || OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_HORDE_CHALLENGE))
-            State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE_ALLIANCE_CHALLENGE;
-        else if (challengerId == TEAM_HORDE && (OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE || OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_ALLIANCE_CHALLENGE))
-            State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE_HORDE_CHALLENGE;
-        Team = TEAM_NEUTRAL;
+        if (ChallengerId == TEAM_ALLIANCE && (m_OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE || m_OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_HORDE_CHALLENGE))
+            m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_HORDE_ALLIANCE_CHALLENGE;
+        else if (ChallengerId == TEAM_HORDE && (m_OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE || m_OldState == BF_CAPTUREPOINT_OBJECTIVESTATE_NEUTRAL_ALLIANCE_CHALLENGE))
+            m_State = BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE_HORDE_CHALLENGE;
+        m_team = TEAM_NEUTRAL;
     }
 
-    if (G3D::fuzzyNe(Value, oldValue))
+    if (G3D::fuzzyNe(m_value, oldValue))
         SendChangePhase();
 
-    if (OldState != State)
+    if (m_OldState != m_State)
     {
-        if (oldTeam != Team)
+        //LOG_ERROR("bg.battlefield", "{}->{}", m_OldState, m_State);
+        if (oldTeam != m_team)
             ChangeTeam(oldTeam);
         return true;
     }
@@ -1059,15 +1251,22 @@ bool BfCapturePoint::Update(uint32 diff)
 void BfCapturePoint::SendUpdateWorldState(uint32 field, uint32 value)
 {
     for (uint8 team = 0; team < 2; ++team)
-        for (ObjectGuid const& guid : ActivePlayers[team])  // send to all players present in the area
-            if (Player* player = ObjectAccessor::FindPlayer(guid))
-                player->SendUpdateWorldState(field, value);
+    {
+        GuidUnorderedSet activeCopy(m_activePlayers[team]);
+        for (GuidUnorderedSet::iterator itr = activeCopy.begin(); itr != activeCopy.end(); ++itr)  // send to all players present in the area
+        {
+            Player* player = ObjectAccessor::FindPlayer(*itr);
+            if (!player || !player->IsInWorld())
+                continue;
+            player->SendUpdateWorldState(field, value);
+        }
+    }
 }
 
 void BfCapturePoint::SendObjectiveComplete(uint32 id, ObjectGuid guid)
 {
     uint8 team;
-    switch (State)
+    switch (m_State)
     {
         case BF_CAPTUREPOINT_OBJECTIVESTATE_ALLIANCE:
             team = 0;
@@ -1080,12 +1279,17 @@ void BfCapturePoint::SendObjectiveComplete(uint32 id, ObjectGuid guid)
     }
 
     // send to all players present in the area
-    for (ObjectGuid const& playerGuid : ActivePlayers[team])
-        if (Player* player = ObjectAccessor::FindPlayer(playerGuid))
-            player->KilledMonsterCredit(id, guid);
+    GuidUnorderedSet activeCopy(m_activePlayers[team]);
+    for (GuidUnorderedSet::iterator itr = activeCopy.begin(); itr != activeCopy.end(); ++itr)
+    {
+        Player* player = ObjectAccessor::FindPlayer(*itr);
+        if (!player || !player->IsInWorld())
+            continue;
+        player->KilledMonsterCredit(id, guid);
+    }
 }
 
 bool BfCapturePoint::IsInsideObjective(Player* player) const
 {
-    return ActivePlayers[player->GetTeamId()].find(player->GetGUID()) != ActivePlayers[player->GetTeamId()].end();
+    return m_activePlayers[player->GetTeamId()].find(player->GetGUID()) != m_activePlayers[player->GetTeamId()].end();
 }
