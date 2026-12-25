@@ -166,6 +166,7 @@ namespace Movement
 
         time_passed = 0;
         vertical_acceleration = 0.f;
+        velocity = args.velocity;
         effect_start_time = 0;
 
         // Check if its a stop spline
@@ -191,7 +192,7 @@ namespace Movement
     }
 
     MoveSpline::MoveSpline() : m_Id(0), time_passed(0),
-        vertical_acceleration(0.f), initialOrientation(0.f), effect_start_time(0), point_Idx(0), point_Idx_offset(0),
+        vertical_acceleration(0.f), initialOrientation(0.f), velocity(0.f), effect_start_time(0), point_Idx(0), point_Idx_offset(0),
         onTransport(false)
     {
         splineflags.done = true;
