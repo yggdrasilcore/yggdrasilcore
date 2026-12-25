@@ -3027,6 +3027,7 @@ struct npc_traveler_mammoth_vendor : public ScriptedAI
             }, 10200ms);
         }
     }
+};
 
 void AddSC_npcs_special()
 {
