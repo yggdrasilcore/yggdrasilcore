@@ -967,7 +967,6 @@ public:
         npc_power_sparkAI(Creature* pCreature) : NullCreatureAI(pCreature)
         {
             pInstance = me->GetInstanceScript();
-            me->CastSpell(me, SPELL_POWER_SPARK_VISUAL, false);
             CheckTimer = 1000;
             MoveTimer = 0;
         }
