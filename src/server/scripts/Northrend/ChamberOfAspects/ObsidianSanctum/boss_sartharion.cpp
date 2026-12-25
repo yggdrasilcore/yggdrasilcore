@@ -547,7 +547,7 @@ public:
                         extraEvents.Repeat((below11PctReached ? randtime(1400ms, 2s) : 25s));
                         break;
                     }
-
+                }
             }
 
             // Handle Sartharion combat abbilities
