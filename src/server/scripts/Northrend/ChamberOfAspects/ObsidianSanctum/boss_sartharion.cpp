@@ -537,7 +537,6 @@ public:
 
                         break;
                     }
-                }
                     case EVENT_SARTHARION_LAVA_STRIKE:
                     {
                         Talk(SAY_SARTHARION_CYCLONE);
