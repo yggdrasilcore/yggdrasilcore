@@ -376,6 +376,7 @@ bool CreatureGroup::CanLeaderStartMoving() const
             if (itr.first->IsEngaged() || itr.first->IsInEvadeMode())
                 return false;
     }
+>>>>>>> theirs
 
     return true;
 }
@@ -390,15 +391,6 @@ void CreatureGroup::RemoveFormationMovement()
 
         if (member->GetMotionMaster()->GetMotionSlotType(MOTION_SLOT_IDLE) == FORMATION_MOTION_TYPE)
             member->GetMotionMaster()->MovementExpiredOnSlot(MOTION_SLOT_IDLE, false);
-    }
-}
-
-void CreatureGroup::DespawnFormation(Milliseconds timeToDespawn /*=0ms*/, Seconds forcedRespawnTimer /*=0s*/)
-{
-    for (auto const& itr : m_members)
-    {
-        if (itr.first)
-            itr.first->DespawnOrUnsummon(timeToDespawn, forcedRespawnTimer);
     }
 }
 
