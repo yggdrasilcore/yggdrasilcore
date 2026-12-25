@@ -221,7 +221,7 @@ bool npc_escortAI::IsPlayerOrGroupInRange()
     {
         if (Group* group = player->GetGroup())
         {
-<            std::vector<ObjectGuid> guids = group->GetMemberGUIDs();
+            std::vector<ObjectGuid> guids = group->GetMemberGUIDs();
             for (ObjectGuid const& guid : guids)
             {
                 Player* member = ObjectAccessor::FindPlayer(guid);
