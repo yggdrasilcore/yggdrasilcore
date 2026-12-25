@@ -102,6 +102,40 @@ public:
                 case NPC_MALYGOS:
                     NPC_MalygosGUID = creature->GetGUID();
                     break;
+                case NPC_VORTEX:
+                    _vortexTriggers.push_back(creature->GetGUID());
+                    break;
+            }
+        }
+
+        GuidVector _vortexTriggers;
+
+        void VortexHandling()
+        {
+            Creature* malygos = instance->GetCreature(NPC_MalygosGUID);
+            if (!malygos)
+                return;
+
+            for (ObjectGuid const& guid : _vortexTriggers)
+            {
+                uint8 counter = 0;
+                if (Creature* trigger = instance->GetCreature(guid))
+                {
+                    for (auto* ref : malygos->GetThreatMgr().GetUnsortedThreatList())
+                    {
+                        if (counter >= 5)
+                            break;
+
+                        if (Player* player = ref->GetVictim()->ToPlayer())
+                        {
+                            if (player->IsGameMaster() || player->HasAura(SPELL_VORTEX_4))
+                                continue;
+
+                            player->CastSpell(trigger, SPELL_VORTEX_4, true);
+                            counter++;
+                        }
+                    }
+                }
             }
         }
 
@@ -179,6 +213,9 @@ public:
                     if (GameObject* go = instance->GetGameObject(GO_ExitPortalGUID))
                         go->SetPhaseMask(2, true);
                     break;
+                case DATA_VORTEX_HANDLING:
+                    VortexHandling();
+                    break;
             }
         }
 
@@ -186,6 +223,8 @@ public:
         {
             switch (type)
             {
+                case DATA_VORTEX_TRIGGER:
+                    return !_vortexTriggers.empty() ? _vortexTriggers.front() : ObjectGuid::Empty;
                 case DATA_MALYGOS_GUID:
                     return NPC_MalygosGUID;
             }

@@ -18,8 +18,6 @@
 #include "CombatAI.h"
 #include "CreatureScript.h"
 #include "GameObjectScript.h"
-#include "MoveSplineInit.h"
-#include "Opcodes.h"
 #include "PassiveAI.h"
 #include "Player.h"
 #include "ScriptMgr.h"
@@ -62,9 +60,11 @@ enum MalygosSpells
     SPELL_ARCANE_STORM_N                = 61693,
     SPELL_ARCANE_STORM_H                = 61694,
 
+    SPELL_VORTEX_1                      = 56237,
     SPELL_VORTEX_VISUAL                 = 55873,
+    SPELL_VORTEX_DUMMY                  = 56105,
+    SPELL_VORTEX_TELEPORT               = 73040,
     SPELL_VORTEX_CONTROL_VEHICLE        = 56263,
-    SPELL_FREEZE_ANIM                   = 55883,
 
     SPELL_ARCANE_OVERLOAD               = 56430,
     SPELL_ARCANE_OVERLOAD_SUMMON        = 56429,
@@ -219,6 +219,7 @@ public:
         uint32 timer1, timer2;
         uint8 IntroCounter;
         bool bLockHealthCheck;
+        bool _executingVortex;
 
         void InitializeAI() override
         {
@@ -271,9 +272,8 @@ public:
                         events.RescheduleEvent(EVENT_INTRO_LAND, 0ms, 1);
                         break;
                     case MI_POINT_VORTEX_CENTER:
-                        if (Creature* c = me->SummonCreature(NPC_WORLD_TRIGGER_LAOI, CenterPos, TEMPSUMMON_TIMED_DESPAWN, 15000))
-                            c->CastSpell(c, SPELL_VORTEX_VISUAL, true);
-                        events.RescheduleEvent(EVENT_START_VORTEX_REAL, 1s, 1);
+                        me->GetMotionMaster()->MoveIdle();
+                        events.RescheduleEvent(EVENT_START_VORTEX_REAL, 0ms, 1);
                         break;
                     case MI_POINT_CENTER_GROUND_PH_2:
                         events.RescheduleEvent(EVENT_START_PHASE_2_FLY_UP, 0ms, 1);
@@ -408,6 +408,7 @@ public:
                     }
                 case EVENT_INTRO_LAND:
                     {
+            _executingVortex = true;
                         me->GetMotionMaster()->MoveLand(MI_POINT_INTRO_LAND, me->GetPositionX(), me->GetPositionY(), CenterPos.GetPositionZ(), 7.0f);
                         break;
                     }
@@ -434,10 +435,20 @@ public:
                         break;
                     }
                 case EVENT_SPELL_ARCANE_BREATH:
+                    if (_executingVortex)
+                    {
+                        events.Repeat(12s, 15s);
+                        break;
+                    }
                     me->CastSpell(me->GetVictim(), SPELL_ARCANE_BREATH, false);
                     events.Repeat(12s, 15s);
                     break;
                 case EVENT_SPELL_ARCANE_STORM:
+                    if (_executingVortex)
+                    {
+                        events.Repeat(10s, 15s);
+                        break;
+                    }
                     me->CastCustomSpell(SPELL_ARCANE_STORM, SPELLVALUE_MAX_TARGETS, DUNGEON_MODE(5, 12), me, true);
                     events.Repeat(10s, 15s);
                     break;
@@ -475,7 +486,9 @@ public:
                     }
                     break;
                 case EVENT_VORTEX_FLY_TO_CENTER:
-                    me->GetMotionMaster()->MovePoint(MI_POINT_VORTEX_CENTER, CenterPos.GetPositionX(), CenterPos.GetPositionY(), CenterPos.GetPositionZ() + 20.0f);
+                    me->SetReactState(REACT_PASSIVE);
+                    me->AttackStop();
+                    me->GetMotionMaster()->MovePoint(MI_POINT_VORTEX_CENTER, VortexPos);
                     break;
                 case EVENT_START_VORTEX_REAL:
                     {
@@ -483,63 +496,9 @@ public:
                         me->SetUInt32Value(UNIT_NPC_EMOTESTATE, EMOTE_STATE_CUSTOM_SPELL_01);
                         me->HandleEmoteCommand(EMOTE_STATE_CUSTOM_SPELL_01);
 
-                        Position pos;
-                        float angle = (me->GetOrientation() >= M_PI / 4 ? me->GetOrientation() - M_PI / 4 : 7 * M_PI / 4 + me->GetOrientation());
-                        pos.m_positionX = CenterPos.GetPositionX() + cos(angle) * 40.0f;
-                        pos.m_positionY = CenterPos.GetPositionY() + std::sin(angle) * 40.0f;
-                        pos.m_positionZ = CenterPos.GetPositionZ() + 20.0f;
-                        pos.SetOrientation(pos.GetAngle(&CenterPos));
-
-                        if (Creature* vp = me->SummonCreature(NPC_WORLD_TRIGGER_LAOI, pos, TEMPSUMMON_TIMED_DESPAWN, 14000))
-                        {
-                            vp->SetDisableGravity(true);
-
-                            me->GetMap()->DoForAllPlayers([&](Player* pPlayer)
-                            {
-                                        if (!pPlayer->IsAlive() || pPlayer->IsGameMaster())
-                                            return;
-
-                                        Position plrpos;
-                                        float playerAngle = CenterPos.GetAngle(pPlayer);
-                                        plrpos.m_positionX = CenterPos.GetPositionX() + cos(playerAngle) * 5.0f;
-                                        plrpos.m_positionY = CenterPos.GetPositionY() + std::sin(playerAngle) * 5.0f;
-                                        plrpos.m_positionZ = CenterPos.GetPositionZ() + 18.0f;
-                                        plrpos.SetOrientation(plrpos.GetAngle(&CenterPos));
-
-                                        if (Creature* c = me->SummonCreature(NPC_VORTEX, plrpos, TEMPSUMMON_TIMED_DESPAWN, 15000))
-                                        {
-                                            pPlayer->CastSpell(pPlayer, SPELL_FREEZE_ANIM, true);
-                                            pPlayer->CastSpell(c, SPELL_VORTEX_CONTROL_VEHICLE, true);
-                                            if (!pPlayer->GetVehicle()) // didn't work somehow, try again with a different way, if fails - break
-                                            {
-                                                pPlayer->EnterVehicle(c, 0);
-                                                if (!pPlayer->GetVehicle())
-                                                    return;
-                                            }
-                                            //pPlayer->ClearUnitState(UNIT_STATE_ONVEHICLE);
-
-                                            Movement::MoveSplineInit init(pPlayer); // TODO: has to be removed and handled with vehicle exit and vehicle enter code
-                                            init.MoveTo(CenterPos.GetPositionX(), CenterPos.GetPositionY(), CenterPos.GetPositionZ());
-                                            init.SetFacing(pPlayer->GetOrientation());
-                                            init.SetTransportExit();
-                                            init.Launch();
-
-                                            pPlayer->SetUnitMovementFlags(MOVEMENTFLAG_NONE);
-                                            pPlayer->SetDisableGravity(true);
-
-                                            WorldPacket data(SMSG_SPLINE_MOVE_UNROOT, 8);
-                                            data << pPlayer->GetPackGUID();
-                                            pPlayer->SendMessageToSet(&data, true);
-
-                                            sScriptMgr->AnticheatSetUnderACKmount(pPlayer);
-
-                                            pPlayer->SetGuidValue(PLAYER_FARSIGHT, vp->GetGUID());
-                                            c->SetUnitFlag(UNIT_FLAG_NOT_SELECTABLE);
-                                        }
-                            });
-                        }
-
-                        events.RescheduleEvent(EVENT_VORTEX_LAND_0, 11s, 1);
+                        me->CastSpell(me, SPELL_VORTEX_1, true);
+                        me->CastSpell(me, SPELL_VORTEX_VISUAL, true);
+                        me->CastSpell(me, SPELL_VORTEX_DUMMY, true);
                         break;
                     }
                 case EVENT_VORTEX_LAND_0:
@@ -548,10 +507,12 @@ public:
                     break;
                 case EVENT_VORTEX_LAND_1:
                     {
+                        _executingVortex = false;
                         bLockHealthCheck = false;
                         EntryCheckPredicate pred(NPC_POWER_SPARK);
                         summons.DoAction(1, pred); // resume following
                         me->RemoveUnitFlag(UNIT_FLAG_PACIFIED);
+                        me->SetReactState(REACT_AGGRESSIVE);
                         if (Unit* target = me->GetVictim())
                         {
                             AttackStart(target);
@@ -851,107 +812,6 @@ public:
 #define VORTEX_TRAVEL_TIME 3000
 //#define VORTEX_RADIUS 25.0f
 
-class npc_vortex_ride : public CreatureScript
-{
-public:
-    npc_vortex_ride() : CreatureScript("npc_vortex_ride") { }
-
-    CreatureAI* GetAI(Creature* pCreature) const override
-    {
-        return GetEyeOfEternityAI<npc_vortex_rideAI> (pCreature);
-    }
-
-    struct npc_vortex_rideAI : public VehicleAI
-    {
-        npc_vortex_rideAI(Creature* pCreature) : VehicleAI(pCreature)
-        {
-            VORTEX_RADIUS = urand(22, 28);
-            float h = urand(15, 30);
-            float angle = CenterPos.GetAngle(me);
-            Position pos;
-            pos.m_positionX = CenterPos.GetPositionX() + VORTEX_RADIUS * cos(angle);
-            pos.m_positionY = CenterPos.GetPositionY() + VORTEX_RADIUS * std::sin(angle);
-            pos.m_positionZ = CenterPos.GetPositionZ() + h;
-            pos.SetOrientation(pos.GetAngle(&CenterPos));
-            me->SetPosition(pos);
-            timer = 0;
-            despawnTimer = 9500;
-            bUpdatedFlying = false;
-        }
-
-        uint32 timer;
-        uint32 despawnTimer;
-        bool bUpdatedFlying;
-        float VORTEX_RADIUS;
-
-        void PassengerBoarded(Unit* pass, int8  /*seat*/, bool apply) override
-        {
-            if (pass && !apply && pass->IsPlayer())
-            {
-                Player* plr = pass->ToPlayer();
-                float speed = plr->GetDistance(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ()) / (1.0f * 0.001f);
-                plr->SetDisableGravity(false); // packet only would lead to issues elsewhere
-                plr->GetMotionMaster()->MoveCharge(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), speed);
-                plr->RemoveAura(SPELL_FREEZE_ANIM);
-                plr->SetGuidValue(PLAYER_FARSIGHT, ObjectGuid::Empty);
-
-                sScriptMgr->AnticheatSetCanFlybyServer(plr, false);
-                sScriptMgr->AnticheatSetUnderACKmount(plr);
-            }
-        }
-
-        void UpdateAI(uint32 diff) override
-        {
-            /*      here: if player has some aura that should make him exit vehicle (eg. ice block) -> exit
-                    or make it another way (dunno how)                                                          */
-
-            if (despawnTimer <= diff)
-            {
-                despawnTimer = 0;
-                me->UpdatePosition(CenterPos.GetPositionX(), CenterPos.GetPositionY(), CenterPos.GetPositionZ() + 18.0f, 0.0f, true);
-                me->StopMovingOnCurrentPos();
-                if (Vehicle* vehicle = me->GetVehicleKit())
-                    vehicle->RemoveAllPassengers();
-                me->DespawnOrUnsummon();
-                return;
-            }
-            else
-                despawnTimer -= diff;
-
-            if (timer <= diff)
-            {
-                float angle = CenterPos.GetAngle(me);
-                float newangle = angle + 2 * M_PI / ((float)VORTEX_TRAVEL_TIME / VORTEX_DEFAULT_DIFF);
-                if (newangle >= 2 * M_PI)
-                    newangle -= 2 * M_PI;
-                float newx = CenterPos.GetPositionX() + VORTEX_RADIUS * cos(newangle);
-                float newy = CenterPos.GetPositionY() + VORTEX_RADIUS * std::sin(newangle);
-                float arcangle = me->GetAngle(newx, newy);
-                float dist = 2 * me->GetDistance2d(newx, newy);
-                if (me->GetVehicleKit()) if (Unit* pass = me->GetVehicleKit()->GetPassenger(0)) if (Player* plr = pass->ToPlayer())
-                        {
-                            if (!bUpdatedFlying && timer)
-                            {
-                                bUpdatedFlying = true;
-                                plr->SetDisableGravity(true);
-                            }
-
-                            plr->SendMonsterMove(me->GetPositionX() + dist * cos(arcangle), me->GetPositionY() + dist * std::sin(arcangle), me->GetPositionZ(), VORTEX_DEFAULT_DIFF * 2, SPLINEFLAG_FLYING);
-                            me->Relocate(newx, newy);
-                        }
-
-                timer = (diff - timer <= VORTEX_DEFAULT_DIFF) ? VORTEX_DEFAULT_DIFF - (diff - timer) : 0;
-            }
-            else
-                timer -= diff;
-        }
-
-        void AttackStart(Unit*  /*who*/) override {}
-        void MoveInLineOfSight(Unit*  /*who*/) override {}
-        void DamageTaken(Unit*, uint32& damage, DamageEffectType, SpellSchoolMask) override { damage = 0; }
-    };
-};
-
 class npc_power_spark : public CreatureScript
 {
 public:
@@ -1037,7 +897,15 @@ public:
                 {
                     if (pInstance)
                         if (Creature* c = pInstance->instance->GetCreature(pInstance->GetGuidData(DATA_MALYGOS_GUID)))
+                        {
+                            if (c->HasAura(SPELL_VORTEX_1))
+                            {
+                                me->GetMotionMaster()->MoveIdle();
+                                MoveTimer = 2000;
+                                return;
+                            }
                             me->GetMotionMaster()->MovePoint(0, *c);
+                        }
                     MoveTimer = 2000;
                 }
                 else
@@ -1480,6 +1348,80 @@ public:
     }
 };
 
+// 56105 - Vortex
+class spell_malygos_vortex_dummy : public SpellScript
+{
+    PrepareSpellScript(spell_malygos_vortex_dummy);
+
+    bool Load() override
+    {
+        return GetCaster()->IsCreature();
+    }
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+        if (!caster)
+            return;
+
+        if (InstanceScript* instance = caster->GetInstanceScript())
+            instance->SetData(DATA_VORTEX_HANDLING, 0);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(spell_malygos_vortex_dummy::HandleScript, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 55873 - Vortex
+class spell_malygos_vortex_visual : public AuraScript
+{
+    PrepareAuraScript(spell_malygos_vortex_visual);
+
+    bool Load() override
+    {
+        return GetCaster()->IsCreature();
+    }
+
+    bool Validate(SpellInfo const* /*spell*/) override
+    {
+        return ValidateSpellInfo({ SPELL_VORTEX_1, SPELL_VORTEX_TELEPORT });
+    }
+
+    void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        Creature* caster = GetCaster()->ToCreature();
+        if (!caster)
+            return;
+
+        for (auto const* ref : caster->GetThreatMgr().GetUnsortedThreatList())
+        {
+            if (Player* player = ref->GetVictim()->ToPlayer())
+            {
+                if (player->IsGameMaster())
+                    continue;
+
+                if (InstanceScript* instance =caster->GetInstanceScript())
+                {
+                    if (Creature* trigger =ObjectAccessor::GetCreature(*caster, instance->GetGuidData(DATA_VORTEX_TRIGGER)))
+                        trigger->CastSpell(player, SPELL_VORTEX_TELEPORT, true);
+                }
+            }
+        }
+
+        caster->GetMotionMaster()->MoveLand(MI_POINT_VORTEX_LAND, VortexLandPos);
+        caster->RemoveAura(SPELL_VORTEX_1);
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(
+            spell_malygos_vortex_visual::OnRemove,
+            EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 class spell_eoe_ph3_surge_of_power : public SpellScript
 {
     PrepareSpellScript(spell_eoe_ph3_surge_of_power);
@@ -1529,7 +1471,6 @@ void AddSC_boss_malygos()
 {
     new boss_malygos();
     new npc_power_spark();
-    new npc_vortex_ride();
     new npc_alexstrasza();
     new go_the_focusing_iris();
     new npc_nexus_lord();
@@ -1538,4 +1479,6 @@ void AddSC_boss_malygos()
     new npc_eoe_wyrmrest_skytalon();
 
     RegisterSpellScript(spell_eoe_ph3_surge_of_power);
+    RegisterSpellScript(spell_malygos_vortex_dummy);
+    RegisterSpellScript(spell_malygos_vortex_visual);
 }
