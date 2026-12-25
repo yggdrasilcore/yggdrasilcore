@@ -12132,9 +12132,9 @@
   }
  },
  "Pet::CastPetAuras@7f1abb6d:qwen3-5-4b": {
-  "hash": "968e86558aa7",
-  "desc": "Checks if the pet has a valid player owner and is permanent, then iterates through all pet auras to either remove them (if not current) or cast them. Side effects: Removes specific pet auras from the owner's list if they are marked as removed on change and the 'current' flag is false; otherwise casts the aura.",
-  "raw": "{\"what\": \"Checks if the pet has a valid player owner and is permanent, then iterates through all pet auras to either remove them (if not current) or cast them.\", \"effects\": \"Removes specific pet auras from the owner's list if they are marked as removed on change and the 'current' flag is false; otherwise casts the aura.\"}",
+  "hash": "a9d01d04a1ad",
+  "desc": "Checks if the pet has a valid player owner and is permanent; then iterates through all active pet auras to either remove them (if not currently active) or cast them. Side effects: Removes specific pet auras from the owner's list if they are set to be removed on change and the 'current' flag is false; otherwise, casts the aura.",
+  "raw": "{\n  \"what\": \"Checks if the pet has a valid player owner and is permanent; then iterates through all active pet auras to either remove them (if not currently active) or cast them.\",\n  \"effects\": \"Removes specific pet auras from the owner's list if they are set to be removed on change and the 'current' flag is false; otherwise, casts the aura.\"\n}",
   "entry": {
    "class": "Pet",
    "name": "CastPetAuras",
@@ -12144,10 +12144,10 @@
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Pet/Pet.cpp",
-    "line": 2371
+    "line": 2390
    },
-   "hash": "968e86558aa7",
-   "desc": "Checks if the pet has a valid player owner and is permanent, then iterates through all pet auras to either remove them (if not current) or cast them. Side effects: Removes specific pet auras from the owner's list if they are marked as removed on change and the 'current' flag is false; otherwise casts the aura.",
+   "hash": "a9d01d04a1ad",
+   "desc": "Checks if the pet has a valid player owner and is permanent; then iterates through all active pet auras to either remove them (if not currently active) or cast them. Side effects: Removes specific pet auras from the owner's list if they are set to be removed on change and the 'current' flag is false; otherwise, casts the aura.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -40145,48 +40145,6 @@
    "model": "qwen3.5:4b"
   }
  },
- "Unit::AddPetAura@4d574801:qwen3-5-4b": {
-  "hash": "673bb9455ac3",
-  "desc": "Adds a pet spell aura to the unit's list of pet auras, and if the unit has a pet or a charmed unit, casts the aura on that target. Side effects: modifies m_petAuras by inserting the petSpell; may cast an aura on the pet or charm",
-  "raw": "{\"what\": \"Adds a pet spell aura to the unit's list of pet auras, and if the unit has a pet or a charmed unit, casts the aura on that target.\", \"effects\": \"modifies m_petAuras by inserting the petSpell; may cast an aura on the pet or charm\"}",
-  "entry": {
-   "class": "Unit",
-   "name": "AddPetAura",
-   "sig": "void AddPetAura(PetAura const* petSpell)",
-   "file": "src/server/game/Entities/Unit/Unit.h",
-   "line": 1866,
-   "access": "public",
-   "impl": {
-    "file": "src/server/game/Entities/Unit/Unit.cpp",
-    "line": 17333
-   },
-   "hash": "673bb9455ac3",
-   "desc": "Adds a pet spell aura to the unit's list of pet auras, and if the unit has a pet or a charmed unit, casts the aura on that target. Side effects: modifies m_petAuras by inserting the petSpell; may cast an aura on the pet or charm",
-   "ai": true,
-   "model": "qwen3.5:4b"
-  }
- },
- "Unit::RemovePetAura@1b557312:qwen3-5-4b": {
-  "hash": "9faf94e48231",
-  "desc": "Removes a pet aura from the unit's internal list and applies the removal effect to the player's pet and any charmed units. Side effects: modifies m_petAuras, calls RemoveAurasDueToSpell on the player's pet and charm",
-  "raw": "{\n  \"what\": \"Removes a pet aura from the unit's internal list and applies the removal effect to the player's pet and any charmed units.\",\n  \"effects\": \"modifies m_petAuras, calls RemoveAurasDueToSpell on the player's pet and charm\"\n}",
-  "entry": {
-   "class": "Unit",
-   "name": "RemovePetAura",
-   "sig": "void RemovePetAura(PetAura const* petSpell)",
-   "file": "src/server/game/Entities/Unit/Unit.h",
-   "line": 1867,
-   "access": "public",
-   "impl": {
-    "file": "src/server/game/Entities/Unit/Unit.cpp",
-    "line": 17345
-   },
-   "hash": "9faf94e48231",
-   "desc": "Removes a pet aura from the unit's internal list and applies the removal effect to the player's pet and any charmed units. Side effects: modifies m_petAuras, calls RemoveAurasDueToSpell on the player's pet and charm",
-   "ai": true,
-   "model": "qwen3.5:4b"
-  }
- },
  "Unit::CastPetAura@70a8f012:qwen3-5-4b": {
   "hash": "cffa6f9a9c0d",
   "desc": "Retrieves the aura ID for the specified PetAura on the unit. If the aura exists and is 'Demonic Knowledge' (ID 35696), it casts a custom spell with the aura's damage as base points; otherwise, it casts the spell normally.",
@@ -40209,22 +40167,22 @@
   }
  },
  "Unit::IsPetAura@7c102c6b:qwen3-5-4b": {
-  "hash": "84605e81564f",
-  "desc": "Checks if the unit's owner is a player and possesses a pet aura matching the specified ID.",
-  "raw": "{\n  \"what\": \"Checks if the unit's owner is a player and possesses a pet aura matching the specified ID.\",\n  \"effects\": \"none\"\n}",
+  "hash": "29510273607c",
+  "desc": "Checks whether the specified Aura is currently active on the unit's pet.",
+  "raw": "{\n  \"what\": \"Checks whether the specified Aura is currently active on the unit's pet.\",\n  \"effects\": \"none\"\n}",
   "entry": {
    "class": "Unit",
    "name": "IsPetAura",
    "sig": "bool IsPetAura(Aura const* aura)",
    "file": "src/server/game/Entities/Unit/Unit.h",
-   "line": 1869,
+   "line": 1872,
    "access": "public",
    "impl": {
     "file": "src/server/game/Entities/Unit/Unit.cpp",
-    "line": 17372
+    "line": 17515
    },
-   "hash": "84605e81564f",
-   "desc": "Checks if the unit's owner is a player and possesses a pet aura matching the specified ID.",
+   "hash": "29510273607c",
+   "desc": "Checks whether the specified Aura is currently active on the unit's pet.",
    "ai": true,
    "model": "qwen3.5:4b"
   }
@@ -43573,6 +43531,48 @@
    "impl": null,
    "hash": "30e1767a7212",
    "desc": "Sets the vehicle exit spline state to the provided boolean value",
+   "ai": true,
+   "model": "qwen3.5:4b"
+  }
+ },
+ "Unit::AddPetAura@65da294e:qwen3-5-4b": {
+  "hash": "081179208da4",
+  "desc": "Adds a pet aura to the current unit's list of active auras by storing the spell ID and effect index, then attempts to cast that aura on the player's pet or any charmed unit if one exists. Side effects: modifies the unit's internal state (adds an entry to m_petAuras), potentially casts an aura on another unit",
+  "raw": "{\n  \"what\": \"Adds a pet aura to the current unit's list of active auras by storing the spell ID and effect index, then attempts to cast that aura on the player's pet or any charmed unit if one exists.\",\n  \"effects\": \"modifies the unit's internal state (adds an entry to m_petAuras), potentially casts an aura on another unit\"\n}",
+  "entry": {
+   "class": "Unit",
+   "name": "AddPetAura",
+   "sig": "void AddPetAura(uint32 spellId, uint8 effIndex)",
+   "file": "src/server/game/Entities/Unit/Unit.h",
+   "line": 1869,
+   "access": "public",
+   "impl": {
+    "file": "src/server/game/Entities/Unit/Unit.cpp",
+    "line": 17467
+   },
+   "hash": "081179208da4",
+   "desc": "Adds a pet aura to the current unit's list of active auras by storing the spell ID and effect index, then attempts to cast that aura on the player's pet or any charmed unit if one exists. Side effects: modifies the unit's internal state (adds an entry to m_petAuras), potentially casts an aura on another unit",
+   "ai": true,
+   "model": "qwen3.5:4b"
+  }
+ },
+ "Unit::RemovePetAura@631f3b99:qwen3-5-4b": {
+  "hash": "5c53aa6b7fb4",
+  "desc": "Removes a pet aura associated with a specific spell ID and effect index from the current unit's pet aura list, then attempts to remove that same aura from the actual pet unit and any charmed units if they exist. Side effects: modifies m_petAuras map; may modify pet and charm units' aura states",
+  "raw": "{\n  \"what\": \"Removes a pet aura associated with a specific spell ID and effect index from the current unit's pet aura list, then attempts to remove that same aura from the actual pet unit and any charmed units if they exist.\",\n  \"effects\": \"modifies m_petAuras map; may modify pet and charm units' aura states\"\n}",
+  "entry": {
+   "class": "Unit",
+   "name": "RemovePetAura",
+   "sig": "void RemovePetAura(uint32 spellId, uint8 effIndex)",
+   "file": "src/server/game/Entities/Unit/Unit.h",
+   "line": 1870,
+   "access": "public",
+   "impl": {
+    "file": "src/server/game/Entities/Unit/Unit.cpp",
+    "line": 17483
+   },
+   "hash": "5c53aa6b7fb4",
+   "desc": "Removes a pet aura associated with a specific spell ID and effect index from the current unit's pet aura list, then attempts to remove that same aura from the actual pet unit and any charmed units if they exist. Side effects: modifies m_petAuras map; may modify pet and charm units' aura states",
    "ai": true,
    "model": "qwen3.5:4b"
   }
