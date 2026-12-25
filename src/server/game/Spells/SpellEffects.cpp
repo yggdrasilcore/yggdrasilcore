@@ -758,9 +758,9 @@ void Spell::EffectDummy(SpellEffIndex effIndex)
     }
 
     // pet auras
-    if (PetAura const* petSpell = sSpellMgr->GetPetAura(m_spellInfo->Id, effIndex))
+    if (sSpellMgr->GetPetAura(m_spellInfo->Id, effIndex))
     {
-        m_caster->AddPetAura(petSpell);
+        m_caster->AddPetAura(m_spellInfo->Id, effIndex);
         return;
     }
 
