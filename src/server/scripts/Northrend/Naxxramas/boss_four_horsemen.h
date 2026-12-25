@@ -251,7 +251,10 @@ public:
                 if (!me->GetMap()->GetPlayers().IsEmpty())
                     if (Player* player = me->GetMap()->GetPlayers().getFirst()->GetSource())
                         if (GameObject* chest = player->SummonGameObject(RAID_MODE(GO_HORSEMEN_CHEST_10, GO_HORSEMEN_CHEST_25), 2514.8f, -2944.9f, 245.55f, 5.51f, 0, 0, 0, 0, 0))
+                        {
+                            chest->SetRespawnTime(7 * DAY);
                             chest->SetLootRecipient(me);
+                        }
         }
 
         void JustEngagedWith(Unit* who) override
