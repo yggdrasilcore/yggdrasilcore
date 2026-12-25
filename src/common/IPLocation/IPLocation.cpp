@@ -86,8 +86,8 @@ void IpLocationStore::Load()
         // Convert country code to lowercase
         std::transform(countryCode.begin(), countryCode.end(), countryCode.begin(), ::tolower);
 
-        auto IpFrom = Acore::StringTo<uint32>(ipFrom);
-        auto IpTo = Acore::StringTo<uint32>(ipTo);
+        auto IpFrom = Ycore::StringTo<uint32>(ipFrom);
+        auto IpTo = Ycore::StringTo<uint32>(ipTo);
 
         if (!IpFrom || !IpTo)
             continue;
@@ -107,11 +107,11 @@ void IpLocationStore::Load()
 
 IpLocationRecord const* IpLocationStore::GetLocationRecord(std::string const& ipAddress) const
 {
-    uint32 ip;
+<    uint32 ip;
 
     try
     {
-        ip = Acore::Net::address_to_uint(Acore::Net::make_address_v4(ipAddress));
+        ip = Ycore::Net::address_to_uint(Ycore::Net::make_address_v4(ipAddress));
     }
     catch (boost::system::system_error const&)
     {
