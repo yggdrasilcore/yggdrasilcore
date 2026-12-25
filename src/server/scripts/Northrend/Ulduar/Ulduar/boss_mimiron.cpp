@@ -1828,8 +1828,184 @@ public:
             me->SetReactState(REACT_AGGRESSIVE);
         }
     }
+    }
 };
 
+
+class npc_ulduar_proximity_mine : public CreatureScript
+{
+public:
+    npc_ulduar_proximity_mine() : CreatureScript("npc_ulduar_proximity_mine") { }
+
+    CreatureAI* GetAI(Creature* pCreature) const override
+    {
+        return GetUlduarAI<npc_ulduar_proximity_mineAI>(pCreature);
+    }
+
+    struct npc_ulduar_proximity_mineAI : public ScriptedAI
+    {
+        npc_ulduar_proximity_mineAI(Creature* pCreature) : ScriptedAI(pCreature)
+        {
+            exploded = false;
+            timer = 2500;
+            timer2 = 35000;
+        }
+
+        bool exploded;
+        uint16 timer;
+        uint16 timer2;
+
+        void AttackStart(Unit* /*who*/) override {}
+        void MoveInLineOfSight(Unit* /*who*/) override {}
+        bool CanAIAttack(Unit const*  /*target*/) const override { return false; }
+
+        void SpellHitTarget(Unit* target, SpellInfo const* spell) override
+        {
+            if (target && spell && target->IsPlayer() && spell->Id == SPELL_MINE_EXPLOSION)
+                if (InstanceScript* pInstance = me->GetInstanceScript())
+                    if (Creature* c = GetMimiron())
+                        c->AI()->SetData(0, 11);
+        }
+
+        // MoveInLineOfSight is checked every few yards, can't use it
+        void UpdateAI(uint32 diff) override
+        {
+            if (timer2 <= diff)
+            {
+                timer2 = 35000;
+                if (!exploded)
+                {
+                    exploded = true;
+                    me->CastSpell(me, SPELL_MINE_EXPLOSION, false);
+                }
+            }
+            else
+                timer2 -= diff;
+
+            if (timer <= diff)
+            {
+                timer = 500;
+                if (!exploded && SelectTargetFromPlayerList(1.9f))
+                {
+                    exploded = true;
+                    me->CastSpell(me, SPELL_MINE_EXPLOSION, false);
+                }
+            }
+            else
+                timer -= diff;
+        }
+    };
+};
+
+class npc_ulduar_mimiron_rocket : public CreatureScript
+{
+public:
+    npc_ulduar_mimiron_rocket() : CreatureScript("npc_ulduar_mimiron_rocket") { }
+
+    CreatureAI* GetAI(Creature* pCreature) const override
+    {
+        return GetUlduarAI<npc_ulduar_mimiron_rocketAI>(pCreature);
+    }
+
+    struct npc_ulduar_mimiron_rocketAI : public NullCreatureAI
+    {
+        npc_ulduar_mimiron_rocketAI(Creature* pCreature) : NullCreatureAI(pCreature) {}
+
+        void InitializeAI() override
+        {
+            if (!me->isDead())
+                Reset();
+        }
+
+        void Reset() override
+        {
+            me->SetCanFly(true);
+            me->AddUnitMovementFlag(MOVEMENTFLAG_FLYING);
+            me->AddUnitState(UNIT_STATE_NO_ENVIRONMENT_UPD);
+        }
+
+        void SetData(uint32  /*id*/, uint32  /*value*/) override
+        {
+            me->GetMotionMaster()->MovePoint(0, me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 100.0f, FORCED_MOVEMENT_NONE, 0.f, false, true);
+        }
+
+        void UpdateAI(uint32  /*diff*/) override
+        {
+            if (!me->GetVehicle())
+            {
+                me->SetSpeed(MOVE_RUN, me->GetSpeedRate(MOVE_RUN) + 0.4f, false);
+                me->SetSpeed(MOVE_FLIGHT, me->GetSpeedRate(MOVE_RUN), false);
+            }
+        }
+    };
+};
+
+class npc_ulduar_bot_summon_trigger : public CreatureScript
+{
+public:
+    npc_ulduar_bot_summon_trigger() : CreatureScript("npc_ulduar_bot_summon_trigger") { }
+
+    CreatureAI* GetAI(Creature* pCreature) const override
+    {
+        return GetUlduarAI<npc_ulduar_bot_summon_triggerAI>(pCreature);
+    }
+
+    struct npc_ulduar_bot_summon_triggerAI : public NullCreatureAI
+    {
+        npc_ulduar_bot_summon_triggerAI(Creature* pCreature) : NullCreatureAI(pCreature) { }
+
+        uint32 timer;
+        uint8 option;
+
+        void Reset() override
+        {
+            timer = 8000;
+            option = 0;
+        }
+
+        void DoAction(int32 param) override
+        {
+            switch (param)
+            {
+                case 1:
+                    me->CastSpell(me, SPELL_BEAM_GREEN, true);
+                    option = 1;
+                    break;
+                case 2:
+                    me->CastSpell(me, SPELL_BEAM_YELLOW, true);
+                    option = 2;
+                    break;
+                case 3:
+                    me->CastSpell(me, SPELL_BEAM_BLUE, true);
+                    option = 3;
+                    break;
+            }
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (timer <= diff)
+            {
+                uint32 option_npcid[3] = {NPC_JUNK_BOT, NPC_ASSAULT_BOT, NPC_EMERGENCY_FIRE_BOT};
+                InstanceScript* pInstance = me->GetInstanceScript();
+                if (Creature* ACU = GetACU()) // ACU summons for easy removing
+                    if (Creature* bot = ACU->SummonCreature( option_npcid[option - 1], *me, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 25000))
+                    {
+                        if (option < 3)
+                            bot->SetInCombatWithZone();
+                        if (Creature* m = GetMimiron())
+                            if (m->AI()->GetData(1)) // hardmode
+                                bot->CastSpell(bot, SPELL_EMERGENCY_MODE, true);
+                    }
+
+                me->DespawnOrUnsummon(500ms);
+                timer = 99999;
+            }
+            else
+                timer -= diff;
+        }
+    };
+};
 
 // 64444 - Magnetic Core Summon
 class spell_mimiron_magnetic_core_summon : public SpellScript
