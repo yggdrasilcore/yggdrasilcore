@@ -1014,8 +1014,6 @@ public:
                     return m_algalonTrapdoorGUID;
                 case NPC_BRANN_BRONZBEARD_ALG:
                     return m_brannBronzebeardAlgGUID;
-=======
->>>>>>> theirs
             }
 
             return ObjectGuid::Empty;
