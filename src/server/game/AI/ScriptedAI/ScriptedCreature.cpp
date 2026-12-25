@@ -573,7 +573,7 @@ Player* ScriptedAI::SelectTargetFromPlayerList(float maxdist, uint32 excludeAura
     std::vector<Player*> tList;
     for (ObjectGuid const& playerGuid : guids)
     {
-<        Player* listed = ObjectAccessor::FindPlayer(playerGuid);
+        Player* listed = ObjectAccessor::FindPlayer(playerGuid);
         if (!listed || !listed->IsInWorld() || listed->GetMap() != targetMap)
             continue;
         if (!me->IsWithinDistInMap(listed, maxdist, true, false, false) || !listed->IsAlive() || listed->IsGameMaster())
