@@ -19876,6 +19876,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     // handed its post-exit movement state; the exit spline alone does not clear it.
     if (!teleportingOut && player && player->GetSession())
     {
+        player->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_SPLINE_ENABLED);
         MovementInfo anchor = player->m_movementInfo;
         anchor.guid = player->GetGUID();
         anchor.time = getMSTime();

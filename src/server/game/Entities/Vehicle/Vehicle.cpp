@@ -672,8 +672,8 @@ void Vehicle::RemovePassenger(Unit* unit, bool correctPhase)
         unit->m_movementInfo.transport.Reset();
     }
 
-    // only for flyable vehicles
-    if (_me->IsFlying() && !_me->GetInstanceId() && unit->IsPlayer() && !(unit->ToPlayer()->GetDelayedOperations() & DELAYED_VEHICLE_TELEPORT) && _me->GetEntry() != 30275 /*NPC_WILD_WYRM*/)
+    // only for flyable vehicles; skip when a parachute is already active (e.g. SAI-applied)
+    if (_me->IsFlying() && !_me->GetInstanceId() && unit->IsPlayer() && !unit->HasFeatherFallAura() && !(unit->ToPlayer()->GetDelayedOperations() & DELAYED_VEHICLE_TELEPORT) && _me->GetEntry() != 30275 /*NPC_WILD_WYRM*/)
         _me->CastSpell(unit, VEHICLE_SPELL_PARACHUTE, true);
 
     if (_me->IsCreature())
