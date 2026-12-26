@@ -19862,13 +19862,28 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         SendMessageToSet(&data, false);
     }
 
-    // The exiting player's own client keeps its vehicle attachment unless it is
-    // handed its post-exit movement state; the exit spline alone does not clear it.
-    if (player && player->GetSession())
+    bool const teleportingOut = player && player->IsSuppressVehicleExitMovement();
+
+    if (!teleportingOut && player && player->GetSession())
     {
         MovementInfo anchor = player->m_movementInfo;
         anchor.guid = player->GetGUID();
         anchor.time = getMSTime();
+        anchor.pos.Relocate(pos);
+        anchor.transport.Reset();
+        anchor.RemoveMovementFlag(MOVEMENTFLAG_ROOT | MOVEMENTFLAG_ONTRANSPORT | MOVEMENTFLAG_SPLINE_ENABLED |
+            MOVEMENTFLAG_DISABLE_GRAVITY | MOVEMENTFLAG_FLYING);
+        anchor.fallTime = 0;
+        anchor.jump.zspeed = 0.0f;
+        anchor.jump.sinAngle = 0.0f;
+        anchor.jump.cosAngle = 1.0f;
+        anchor.jump.xyspeed = 0.0f;
+
+        float groundZ = GetMapHeight(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), true, MAX_FALL_DISTANCE);
+        if (IsAlive() && !player->CanFly() && !player->HasHoverAura() &&
+            (groundZ <= INVALID_HEIGHT || pos.GetPositionZ() > groundZ + 0.5f))
+            anchor.AddMovementFlag(MOVEMENTFLAG_FALLING);
+
         WorldPacket hb(MSG_MOVE_HEARTBEAT, 64);
         player->GetSession()->WriteMovementInfo(&hb, &anchor);
         player->GetSession()->SendPacket(&hb);
@@ -19876,17 +19891,15 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 
     // xinef: hack for flameleviathan seat vehicle
     VehicleEntry const* vehicleInfo = vehicle->GetVehicleInfo();
-    if (!vehicleInfo || vehicleInfo->m_ID != 341)
+    if (!teleportingOut && (!vehicleInfo || vehicleInfo->m_ID != 341))
     {
         Movement::MoveSplineInit init(this);
         init.MoveTo(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
         init.SetFacing(vehicleBase->GetOrientation());
         init.SetTransportExit();
         init.Launch();
-        if (player)
-            SetVehicleExitSpline(true);
     }
-    else
+    else if (!teleportingOut)
     {
         float o = pos.GetAngle(this);
         Movement::MoveSplineInit init(this);
@@ -19908,7 +19921,7 @@ void Unit::_ExitVehicle(Position const* exitPosition)
     if ((!player || !(player->GetDelayedOperations() & DELAYED_VEHICLE_TELEPORT)) && vehicle->GetBase()->HasUnitTypeMask(UNIT_MASK_MINION))
         if (((Minion*)vehicleBase)->GetOwner() == this)
         {
-            if (!vehicleInfo || vehicleInfo->m_ID != 349)
+            if (!vehicleInfo || (vehicleInfo->m_ID != 349 && vehicleBase->GetEntry() != 28192))
             {
                 vehicle->Dismiss();
             }

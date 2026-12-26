@@ -1411,7 +1411,14 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
     }
 
     if (!(options & TELE_TO_NOT_LEAVE_VEHICLE) && m_vehicle)
+    {
+        // The teleport destination must win over the vehicle exit movement.
+        SetSuppressVehicleExitMovement(true);
         ExitVehicle();
+        SetSuppressVehicleExitMovement(false);
+        ClearPendingRoot();
+        ClearPendingUnroot();
+    }
 
     // reset movement flags at teleport, because player will continue move with these flags after teleport
     SetUnitMovementFlags(GetUnitMovementFlags() & MOVEMENTFLAG_MASK_HAS_PLAYER_STATUS_OPCODE);

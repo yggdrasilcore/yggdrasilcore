@@ -2351,6 +2351,9 @@ public:
     [[nodiscard]] bool MatchesPendingRoot(uint32 counter) const { return _pendingRootCounter && *_pendingRootCounter == counter; }
     [[nodiscard]] bool MatchesPendingUnroot(uint32 counter) const { return _pendingUnrootCounter && *_pendingUnrootCounter == counter; }
 
+    void SetSuppressVehicleExitMovement(bool suppress) { _suppressVehicleExitMovement = suppress; }
+    [[nodiscard]] bool IsSuppressVehicleExitMovement() const { return _suppressVehicleExitMovement; }
+
     [[nodiscard]] bool canFlyInZone(uint32 mapid, uint32 zone, SpellInfo const* bySpell);
 
     void SetClientControl(Unit* target, bool allowMove, bool packetOnly = false);
@@ -2981,6 +2984,7 @@ private:
 
     std::optional<uint32> _pendingRootCounter;
     std::optional<uint32> _pendingUnrootCounter;
+    bool _suppressVehicleExitMovement = false;
 
     int32 m_MirrorTimer[MAX_TIMERS];
     uint8 m_MirrorTimerFlags;
