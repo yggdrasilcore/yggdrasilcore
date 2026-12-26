@@ -255,7 +255,6 @@ template <> void PointMovementGenerator<Creature>::MovementInform(Creature* unit
                 if (UnitAI* AI = summoner->GetAI())
                     AI->SummonMovementInform(unit, POINT_MOTION_TYPE, id);
         }
-    }
 }
 
 template void PointMovementGenerator<Player>::DoInitialize(Player*);
