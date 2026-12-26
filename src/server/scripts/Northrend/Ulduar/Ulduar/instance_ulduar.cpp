@@ -79,9 +79,6 @@ public:
         uint32 m_unbrokenAchievement;
         uint32 m_mageBarrier;
 
-        // Razorscale
-        ObjectGuid m_RazorscaleHarpoonFireStateGUID[4];
-
         // XT-002
         ObjectGuid m_xt002DoorsGUID;
 
@@ -375,18 +372,6 @@ public:
 
                     if (!m_algalonTimer)
                         creature->DespawnOrUnsummon();
-                    break;
-                case NPC_HARPOON_FIRE_STATE:
-                    {
-                        if (creature->GetPositionX() > 595 )
-                            m_RazorscaleHarpoonFireStateGUID[3] = creature->GetGUID();
-                        else if (creature->GetPositionX() > 585 )
-                            m_RazorscaleHarpoonFireStateGUID[2] = creature->GetGUID();
-                        else if (creature->GetPositionX() > 575 )
-                            m_RazorscaleHarpoonFireStateGUID[1] = creature->GetGUID();
-                        else
-                            m_RazorscaleHarpoonFireStateGUID[0] = creature->GetGUID();
-                    }
                     break;
                 case NPC_MIMIRON_LEVIATHAN_MKII:
                     m_MimironLeviathanMKIIguid = creature->GetGUID();
@@ -965,13 +950,6 @@ public:
                     return m_lightningWalls[1];
                 case GO_LEVIATHAN_DOORS:
                     return m_leviathanDoorsGUID;
-
-                // Razorscales Harpoon Fire State GUIDs
-                case DATA_HARPOON_FIRE_STATE_1:
-                case DATA_HARPOON_FIRE_STATE_2:
-                case DATA_HARPOON_FIRE_STATE_3:
-                case DATA_HARPOON_FIRE_STATE_4:
-                    return m_RazorscaleHarpoonFireStateGUID[data - 200];
 
                 // XT-002
                 case GO_XT002_DOORS:
