@@ -934,7 +934,8 @@ class spell_dk_anti_magic_shell_self : public AuraScript
 
     void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
-        amount = GetCaster()->CountPctFromMaxHealth(hpPct);
+        if (Unit* caster = GetCaster())
+            amount = caster->CountPctFromMaxHealth(hpPct);
     }
 
     void Absorb(AuraEffect* /*aurEff*/, DamageInfo& dmgInfo, uint32& absorbAmount)
@@ -995,7 +996,13 @@ class spell_dk_anti_magic_zone : public AuraScript
     {
         SpellInfo const* talentSpell = sSpellMgr->AssertSpellInfo(SPELL_DK_ANTI_MAGIC_SHELL_TALENT);
 
-        Unit* owner = GetCaster()->GetOwner();
+        Unit* caster = GetCaster();
+        if (!caster)
+        {
+            return;
+        }
+
+        Unit* owner = caster->GetOwner();
         if (!owner)
         {
             return;

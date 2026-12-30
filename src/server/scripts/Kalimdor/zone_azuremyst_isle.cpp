@@ -527,7 +527,8 @@ public:
     {
         if (Creature* owlkin = GetTarget()->ToCreature())
             if (owlkin->GetEntry() == NPC_NESTLEWOOD_OWLKIN_ENTRY)
-                owlkin->SetFacingToObject(GetCaster());
+                if (Unit* caster = GetCaster())
+                    owlkin->SetFacingToObject(caster);
     }
 
     void HandleEffectRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
@@ -539,7 +540,10 @@ public:
         {
             if (owlkin->GetEntry() == NPC_NESTLEWOOD_OWLKIN_ENTRY)
             {
-                Player* caster = GetCaster()->ToPlayer();
+                Unit* casterUnit = GetCaster();
+                Player* caster = casterUnit ? casterUnit->ToPlayer() : nullptr;
+                if (!caster)
+                    return;
                 if (owlkin->UpdateEntry(NPC_INOCULATED_OWLKIN_ENTRY))
                 {
                     owlkin->AI()->Talk(TALK_OWLKIN);

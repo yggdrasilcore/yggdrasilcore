@@ -2498,6 +2498,9 @@ class spell_gen_vehicle_scaling_aura: public AuraScript
                 break;
         }
 
+        if (!caster || !caster->ToPlayer())
+            return;
+
         float avgILvl = caster->ToPlayer()->GetAverageItemLevel();
         if (avgILvl < baseItemLevel)
             return;                     /// @todo Research possibility of scaling down
@@ -4566,14 +4569,16 @@ class spell_silithyst : public AuraScript
 
     void OnApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        GetCaster()->SetPvP(true);
+        if (Unit* caster = GetCaster())
+            caster->SetPvP(true);
     }
 
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (GetCaster()->IsMounted())
+        Unit* caster = GetCaster();
+        if (caster && caster->IsMounted())
         {
-            GetCaster()->SummonGameObject(181597, GetCaster()->GetPositionX(), GetCaster()->GetPositionY(), GetCaster()->GetPositionZ(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10 * IN_MILLISECONDS * MINUTE);
+            caster->SummonGameObject(181597, caster->GetPositionX(), caster->GetPositionY(), caster->GetPositionZ(), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10 * IN_MILLISECONDS * MINUTE);
         }
     }
 
