@@ -1325,10 +1325,14 @@ class spell_lich_king_vo_blocker : public AuraScript
 
     void HandleEffectApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
         if (Player* target = GetTarget()->ToPlayer())
         {
             //spell 58208-58223
-            GetCaster()->CastSpell(target, urand(SPELL_LICHKINGDK001, SPELL_LICHKINGDK016), true);
+            caster->CastSpell(target, urand(SPELL_LICHKINGDK001, SPELL_LICHKINGDK016), true);
         }
     }
 

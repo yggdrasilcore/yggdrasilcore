@@ -421,7 +421,9 @@ class spell_svala_ritual_strike_aura : public AuraScript
     void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
         // Set amount based on difficulty
-        amount = (GetCaster()->GetMap()->IsHeroic() ? 2000 : 1000);
+        if (Unit* caster = GetCaster())
+            if (Map* map = caster->GetMap())
+                amount = (map->IsHeroic() ? 2000 : 1000);
     }
 
     void Register() override

@@ -1052,7 +1052,9 @@ class spell_catch_the_wild_wolpertinger : public AuraScript
             if (wild->GetEntry() == NPC_WILD_WOLPERTINGER)
             {
                 wild->ToCreature()->DespawnOrUnsummon(1s, 0s);
-                GetCaster()->ToPlayer()->AddItem(ITEM_STUNNED_WOLPERTINGER, 1);
+                if (Unit* caster = GetCaster())
+                    if (Player* player = caster->ToPlayer())
+                        player->AddItem(ITEM_STUNNED_WOLPERTINGER, 1);
             }
         }
     }

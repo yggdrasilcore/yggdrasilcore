@@ -142,7 +142,8 @@ class spell_item_lucky : public AuraScript
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         Unit* caster = GetCaster();
-        if (Player* player = caster->ToPlayer())
+        Player* player = caster ? caster->ToPlayer() : nullptr;
+        if (player)
         {
             for (uint32 itemID : CopperCoinIDs)
                 player->RemoveLootChanceModifier(itemID);
@@ -4287,9 +4288,13 @@ class spell_item_spell_reflectors: public AuraScript
 
     void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
-        if (GetCaster()->GetLevel() > 70)
+        Unit* caster = GetCaster();
+        if (!caster)
+            return;
+
+        if (caster->GetLevel() > 70)
             amount = 4;
-        else if (GetCaster()->GetLevel() > 60)
+        else if (caster->GetLevel() > 60)
             amount = 50;
     }
 
@@ -4335,8 +4340,10 @@ class spell_item_bloodsail_admiral_hat : public AuraScript
 
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (Player* player = GetCaster()->ToPlayer())
-            player->RemoveAllMinionsByEntry(NPC_ADMIRAL_HAT_PARROT);
+        Unit* caster = GetCaster();
+        if (caster)
+            if (Player* player = caster->ToPlayer())
+                player->RemoveAllMinionsByEntry(NPC_ADMIRAL_HAT_PARROT);
     }
 
     void Register() override

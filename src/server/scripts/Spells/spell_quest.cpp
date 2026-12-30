@@ -1356,7 +1356,7 @@ class spell_q12937_relief_for_the_fallen : public AuraScript
 
     bool Load() override
     {
-        return GetCaster()->IsPlayer();
+        return GetCaster() && GetCaster()->IsPlayer();
     }
 
     bool Validate(SpellInfo const* /*spellInfo*/) override

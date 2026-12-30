@@ -308,13 +308,16 @@ class spell_hallows_end_base_fire : public AuraScript
 
     void CalcPeriodic(AuraEffect const* /*aurEff*/, bool& /*isPeriodic*/, int32& amplitude)
     {
-        if (Creature* creature = GetCaster()->ToCreature())
-        {
-            if (!(creature->AI()->GetData(0) % 3))
-            {
-                amplitude = static_cast<int32>(amplitude * 1.5f);
-            }
-        }
+        Unit* caster = GetCaster();
+        if (caster)
+            if (Creature* creature = caster->ToCreature())
+                if (creature->IsAIEnabled)
+                {
+                    if (!(creature->AI()->GetData(0) % 3))
+                    {
+                        amplitude = static_cast<int32>(amplitude * 1.5f);
+                    }
+                }
     }
 
     void HandleEffectPeriodicUpdate(AuraEffect* aurEff)

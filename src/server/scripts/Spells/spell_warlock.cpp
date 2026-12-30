@@ -1160,8 +1160,9 @@ class spell_warl_curse_of_doom : public AuraScript
         if (removeMode != AURA_REMOVE_BY_DEATH || !IsExpired())
             return;
 
-        if (GetCaster()->ToPlayer()->isHonorOrXPTarget(GetTarget()))
-            GetCaster()->CastSpell(GetTarget(), SPELL_WARLOCK_CURSE_OF_DOOM_EFFECT, true, nullptr, aurEff);
+        Unit* caster = GetCaster();
+        if (caster && caster->ToPlayer() && caster->ToPlayer()->isHonorOrXPTarget(GetTarget()))
+            caster->CastSpell(GetTarget(), SPELL_WARLOCK_CURSE_OF_DOOM_EFFECT, true, nullptr, aurEff);
     }
 
     void Register() override
@@ -1376,7 +1377,9 @@ class spell_warl_glyph_of_felguard : public AuraScript
 
     void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        if (Player* player = GetCaster()->ToPlayer())
+        Unit* casterUnit = GetCaster();
+        Player* player = casterUnit ? casterUnit->ToPlayer() : nullptr;
+        if (player)
         {
             if (Pet* pet = player->GetPet())
             {
@@ -1390,7 +1393,9 @@ class spell_warl_glyph_of_felguard : public AuraScript
 
     void HandleRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        if (Player* player = GetCaster()->ToPlayer())
+        Unit* casterUnit = GetCaster();
+        Player* player = casterUnit ? casterUnit->ToPlayer() : nullptr;
+        if (player)
         {
             if (Pet* pet = player->GetPet())
             {
@@ -1415,7 +1420,9 @@ class spell_warl_glyph_of_voidwalker : public AuraScript
 
     void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        if (Player* player = GetCaster()->ToPlayer())
+        Unit* casterUnit = GetCaster();
+        Player* player = casterUnit ? casterUnit->ToPlayer() : nullptr;
+        if (player)
         {
             if (Pet* pet = player->GetPet())
             {
@@ -1429,7 +1436,9 @@ class spell_warl_glyph_of_voidwalker : public AuraScript
 
     void HandleRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
     {
-        if (Player* player = GetCaster()->ToPlayer())
+        Unit* casterUnit = GetCaster();
+        Player* player = casterUnit ? casterUnit->ToPlayer() : nullptr;
+        if (player)
         {
             if (Pet* pet = player->GetPet())
             {

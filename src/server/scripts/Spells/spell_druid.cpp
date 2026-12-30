@@ -1021,14 +1021,16 @@ class spell_dru_swift_flight_passive : public AuraScript
 
     bool Load() override
     {
-        return GetCaster()->IsPlayer();
+        return GetCaster() && GetCaster()->IsPlayer();
     }
 
     void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& /*canBeRecalculated*/)
     {
-        if (Player* caster = GetCaster()->ToPlayer())
-            if (caster->Has310Flyer(false))
-                amount = 310;
+        Unit* casterUnit = GetCaster();
+        if (casterUnit)
+            if (Player* caster = casterUnit->ToPlayer())
+                if (caster->Has310Flyer(false))
+                    amount = 310;
     }
 
     void Register() override
